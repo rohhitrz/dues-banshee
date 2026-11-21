@@ -11,7 +11,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
 
 ## Tasks
 
-- [~] 1. Runtime, gate and the static composition
+- [x] 1. Runtime, gate and the static composition
   - [x] 1.1 Add the three.js dependencies
     - `pnpm --filter web add three@0.187.0 --save-exact --ignore-scripts` and `pnpm --filter web add -D @types/three@0.187.0 --save-exact --ignore-scripts`.
     - Check that `apps/web/package.json` shows the exact versions, that no other package was added, and that `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` is unchanged.
@@ -53,7 +53,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - If the Banshee is not approved: replace her with eyes in the fog only (two eye slits and a glow behind the gate), keep the rest, and commit that before task 2.
     - _Requirements: 1.6, 10.1, 10.2, 10.4_
 
-- [~] 2. Motion, motes and the signature moment
+- [x] 2. Motion, motes and the signature moment
   - [x] 2.1 Implement `heroTimeline(u)` in `apps/web/lib/landing-hero-3d/timeline.ts`
     - Replace the stub with the full `HeroFrame` and the schedule table of design.md. Every periodic value uses whole cycles per loop (bob `sin(2π·7u)`, sway, `driftAngle = 2πu`). There is no treadmill channel. Flare, turn, eye, ring, resurrect and rise follow the u ranges of the table. Every channel is at idle outside `[0.55, 0.95]`.
     - It stays three-free.
@@ -87,31 +87,31 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - Checkpoint 2 feedback (fixed, re-check): a frozen `heroT` uses the live render path with only u fixed (the loop keeps running and re-renders after compile and after every resize); eye glow 2.5× at the peak; wail ring visible in the fog and across the ground (effective tint ≤ 0.35); tombstone fully spectral, out of the fog, with a glow sprite, rise 0.7, held 0.70–0.85, idle by 0.95; a lean (≈ 6° roll + hood-peak shift) instead of the yaw turn; 1,500 soft hem motes drifting up and outward.
     - _Requirements: 1.6, 5.13, 6.2, 6.3, 6.4, 10.1, 10.3_
 
-- [ ] 3. Tests, Playwright and the final checkpoint
-  - [ ] 3.1 Write `apps/web/test/landing-hero-3d-gate.test.ts` and `landing-hero-3d-freeze.test.ts`
+- [x] 3. Tests, Playwright and the final checkpoint
+  - [x] 3.1 Write `apps/web/test/landing-hero-3d-gate.test.ts` and `landing-hero-3d-freeze.test.ts`
     - Gate: the truth table (WebGL off → false; reduced motion → false; width 767 → false; width 768 with WebGL and no reduced motion → true) and **Property 1** (`// Feature: landing-hero-3d, Property 1: The gate is exactly the conjunction`, `numRuns ≥ 100`).
     - Freeze: examples `?heroT=0.62` in dev → 0.62; the same in production → null; `?heroT=1` → 0; `abc`, `1.5`, `-0.1` and missing → null. Plus **Property 4** (`// Feature: landing-hero-3d, Property 4: The freeze is dev-only and bounded`).
     - _Requirements: 2.1, 7.1, 7.2, 7.3, 9.1_
-  - [ ] 3.2 Write `apps/web/test/landing-hero-3d-timeline.test.ts`
+  - [x] 3.2 Write `apps/web/test/landing-hero-3d-timeline.test.ts`
     - The example table from design.md's Data Models at u 0, 0.55, 0.62, 0.75 and 0.99 (ε = 1e-6). Also `loopPhase(40) === 0` and `loopPhase(-1)` in `[0, 1)`.
     - **Property 2** (`// Feature: landing-hero-3d, Property 2: The loop has no seam and stays in range`): channel ranges for any u, `heroTimeline(0)` ≈ `heroTimeline(1 − 1e-9)` for every channel, and idle values outside `[0.55, 0.95]`.
     - _Requirements: 5.1, 5.8, 6.5, 9.3_
-  - [ ] 3.3 Write `apps/web/test/landing-hero-3d-placement.property.test.ts`
+  - [x] 3.3 Write `apps/web/test/landing-hero-3d-placement.property.test.ts`
     - **Property 3** (`// Feature: landing-hero-3d, Property 3: Placement is deterministic and keeps the sightlines clear`) over `fc.integer({ min: 0, max: 2 ** 32 - 1 })`: same seed deep-equals, 20–30 graves, no grave in the path strip, no grave in the Banshee screen band at aspects 1.2, 16/9 and 2.6 (static graves, no treadmill sampling), Hero_Tombstone outside the path and the band.
     - Plus `ART.seed` as a fixed example.
     - _Requirements: 5.5, 5.10, 9.2_
-  - [ ] 3.4 Write `apps/web/test/landing-hero-3d-lint.test.ts`
+  - [x] 3.4 Write `apps/web/test/landing-hero-3d-lint.test.ts`
     - Walk `apps/web` (excluding `node_modules`, `.next`, `test`, `e2e`) with the `listSourceFiles` pattern from `landing-isolation.test.ts`.
     - Check: `three` imported only under `lib/landing-hero-3d/`, with a non-empty file list. `gate`, `freeze`, `timeline`, `placement` and `art` import only each other. `HeroCanvas.tsx` has no static import of `stage`, `graveyard-scene`, `shaders` or `three`, and contains `import("@/lib/landing-hero-3d/stage")`. No Forbidden_Package and no `₹` in `lib/landing-hero-3d/` or `components/landing/`. Hex colour literals in those dirs (`.ts`, `.tsx`, `.css`) only in `art.ts`, each one a Palette value.
     - Each detector gets one positive and one negative inline example, as in `money-lint.test.ts`.
     - _Requirements: 3.1, 4.2, 8.2, 8.3, 8.5, 9.4_
-  - [ ] 3.5 Write `apps/web/e2e/landing-hero-3d.spec.ts`
+  - [x] 3.5 Write `apps/web/e2e/landing-hero-3d.spec.ts`
     - Fresh context with no cookies: `/landing` responds 200 and the h1 "They forgot your invoice. The taxman won't." is visible.
     - Context with `reducedMotion: "reduce"`: after load and a 1 s wait, `section[aria-label="Hero"] canvas` has count 0.
     - Leave `landing-smoke.spec.ts` unchanged.
     - Run `pnpm --filter web e2e -- landing-hero-3d landing-smoke` when a demo-seeded `DATABASE_URL` is available; otherwise report that it was not run.
     - _Requirements: 9.6_
-  - [ ] 3.6 Final checkpoint
+  - [x] 3.6 Final checkpoint
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green. `landing-page.test.tsx`, `money-lint.test.ts`, `landing-isolation.test.ts`, `seo.test.ts`, `signin.test.tsx` and `proxy.test.ts` pass with no edits (`git diff --stat` shows none of them).
     - `git diff --stat` since the spec start shows no change to `apps/web/proxy.ts`, `app/(app)/`, other `/landing` sections or `pnpm-workspace.yaml`.
     - Commit (for example `test(web): add landing hero 3D gate, timeline, placement and lint tests`). Ensure all tests pass, ask the user if questions arise.

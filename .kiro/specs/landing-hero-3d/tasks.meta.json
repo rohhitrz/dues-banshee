@@ -1,0 +1,273 @@
+{
+  "pbtResults": {
+    "3.3 Write `apps/web/test/landing-hero-3d-placement.property.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795295130391
+    },
+    "3.1 Write `apps/web/test/landing-hero-3d-gate.test.ts` and `landing-hero-3d-freeze.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795295131188
+    },
+    "3.2 Write `apps/web/test/landing-hero-3d-timeline.test.ts`": {
+      "status": "passed",
+      "lastRunTimestamp": 1795295149045
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the three.js dependencies": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795289931531
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290050917
+      }
+    ],
+    "1.2 Implement the three-free modules `gate.ts`, `freeze.ts` and `art.ts` in `apps/web/lib/landing-hero-3d/`": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795289932827
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290051665
+      }
+    ],
+    "1.3 Implement Hero_Canvas and the hero layout": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290059574
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290206051
+      }
+    ],
+    "1.4 Implement the Stage in `apps/web/lib/landing-hero-3d/stage.ts`": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290059609
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290206607
+      }
+    ],
+    "1.5 Implement Placement and the static scene": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290210702
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290973307
+      }
+    ],
+    "1.6 Verify and commit": [
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795290973587
+      },
+      {
+        "executionId": "1fc0d55b-05f7-4553-a508-c8c0b32e7814",
+        "chatSessionId": "sess_52c26701-d1f3-4a8b-8313-6fa163045e99",
+        "timestamp": 1795291144468
+      }
+    ],
+    "2.1 Implement `heroTimeline(u)` in `apps/web/lib/landing-hero-3d/timeline.ts`": [
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292198906
+      },
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292307826
+      }
+    ],
+    "2.2 Wire the idle motion into the Stage and scene": [
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292308519
+      },
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292408901
+      }
+    ],
+    "2.3 Add the motes in `shaders/motes.ts` and the scene": [
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292413843
+      },
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292630628
+      }
+    ],
+    "2.4 Implement the signature moment": [
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292634833
+      },
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292858322
+      }
+    ],
+    "2.5 Verify and commit": [
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795292858664
+      },
+      {
+        "executionId": "bec70139-0292-4b9b-a96b-5d59f5bfbc22",
+        "chatSessionId": "sess_3af47163-f467-4754-8517-9bc3b7c71f84",
+        "timestamp": 1795293012032
+      }
+    ],
+    "3.1 Write `apps/web/test/landing-hero-3d-gate.test.ts` and `landing-hero-3d-freeze.test.ts`": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074600
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295082005
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295255198
+      }
+    ],
+    "3.2 Write `apps/web/test/landing-hero-3d-timeline.test.ts`": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074670
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295082264
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295255996
+      }
+    ],
+    "3.3 Write `apps/web/test/landing-hero-3d-placement.property.test.ts`": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074701
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295082815
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295256790
+      }
+    ],
+    "3.4 Write `apps/web/test/landing-hero-3d-lint.test.ts`": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074736
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295083619
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295257293
+      }
+    ],
+    "3.5 Write `apps/web/e2e/landing-hero-3d.spec.ts`": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074772
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295084096
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295257904
+      }
+    ],
+    "3.6 Final checkpoint": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295074809
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295262124
+      },
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295335399
+      }
+    ],
+    "3. Tests, Playwright and the final checkpoint": [
+      {
+        "executionId": "1eb9d2d7-f3ad-4878-8b22-fe8ef54cd096",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295335430
+      }
+    ],
+    "1. Runtime, gate and the static composition": [
+      {
+        "executionId": "c8a7d800-7bd0-4f7e-9dcd-63b3b0adaf60",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295535013
+      }
+    ],
+    "2. Motion, motes and the signature moment": [
+      {
+        "executionId": "c8a7d800-7bd0-4f7e-9dcd-63b3b0adaf60",
+        "chatSessionId": "sess_5f933055-3392-4eac-b46f-a5eb2bb0509c",
+        "timestamp": 1795295535057
+      }
+    ]
+  }
+}

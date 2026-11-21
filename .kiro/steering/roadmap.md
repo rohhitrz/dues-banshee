@@ -209,6 +209,8 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 
 - **Kill rule:** if the checkpoint is not green and the hero does not look good by Sun 22 Nov night, revert this spec's commits; Lite stays live.
 
+- **Built:** live three.js graveyard hero on `/landing` with "The Herald" (banshee SDF), a 40 s seamless loop (ember flare → eye surge → wail ring → tombstone resurrects green), 18 draw calls, 60 fps on a MacBook Air; Lite hero stays on phones, reduced motion and no WebGL; three loaded only by dynamic import; gate, freeze, timeline, placement and source-scan tests plus a Playwright smoke test; 2 checkpoints approved.
+
 ## Cut
 - `owner-voice-commands` (decided 13 Nov).
 - **If late, shrink in this order:** landing Full → Lite, then guardrails down to the citation check only, then debtor-ui actions to the demo path only.
