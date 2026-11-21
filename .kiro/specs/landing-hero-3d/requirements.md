@@ -32,7 +32,7 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 - **Live_Gate**: the pure function `shouldRenderLive({ webgl, reducedMotion, width })`, returning `true` only when `webgl` is `true`, `reducedMotion` is `false` and `width >= 768`.
 - **Palette**: night `#0C0A14` and `#07080B`, bone `#ECE7DB`, spectral `#7CE8C0`, ember `#FF8A3D`, moonlight `#F3EBD3`.
 - **Loop_Phase**: `u = (t mod 40 s) / 40`, a number in `[0, 1)`.
-- **Signature_Moment**: the part of the loop with `u` in `[0.55, 0.75]`.
+- **Signature_Moment**: the part of the loop with `u` in `[0.55, 0.85]` (flare, lean, wail ring, resurrection and its hold), settling back to idle by `u = 0.95`.
 - **Banshee**: the hooded figure drawn by a 2D SDF on one quad, planted behind the gate in front of the moon disc.
 - **Hero_Tombstone**: the one separate tombstone that flares and resurrects during the Signature_Moment.
 - **Placement**: the pure function of a seed that returns positions for the tombstones, trees, fence and Hero_Tombstone.
@@ -103,7 +103,7 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 3. THE sky SHALL be a back-side sphere ShaderMaterial with a night gradient, fbm clouds of at most 4 octaves, a large moon disc with a halo sprite in the upper right, and 3–4 faint additive moon-ray quads with streaky noise and edge fades; THE sky SHALL draw first with `depthWrite: false`.
 4. THE fog SHALL combine built-in exp2 fog patched with `onBeforeCompile` into height fog (thicker near the ground) and 5 camera-facing fbm fog planes at different depths, each with alpha at most 0.12 and faded at its UV edges and near the camera, so that no plane edge is visible.
 5. THE ground SHALL hold 20–30 low-poly tombstones in one InstancedMesh with seeded height and tilt, a few bare-tree and iron-fence silhouettes, and a cemetery gate with a warm candle glow sprite, using custom or Basic materials only, no scene lights and no shadows.
-6. THE Banshee SHALL be one yaw-only billboard quad whose fragment shader draws a 2D SDF of hood, head, shoulders and a tapering train joined by smooth unions, warped by 3-octave fbm that grows toward the hem so that the bottom 40 % dissolves into fog.
+6. THE Banshee SHALL be one yaw billboard quad (plus the lean roll of 6.2) whose fragment shader draws a 2D SDF of hood, head, shoulders and a tapering train joined by smooth unions, warped by 3-octave fbm that grows toward the hem so that the bottom 40 % dissolves into fog.
 7. THE Banshee SHALL be filled `#07080B` with a moonlight rim from the SDF edge that is stronger on the moon side, and a void hood interior with two thin horizontal spectral-green eye slits and an additive glow sprite.
 8. WHILE the Loop_Phase is outside the Signature_Moment, THE Banshee SHALL only hover-bob by ±3 cm on a 6 s period.
 9. THE Banshee SHALL emit 1,500–2,500 additive motes from the hem, 1–3 px in size, with positions computed in the vertex shader from (seed, Loop_Phase).
@@ -119,9 +119,9 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 #### Acceptance Criteria
 
 1. WHEN the Loop_Phase enters the Signature_Moment, THE Hero_Tombstone SHALL flare ember through an emissive ramp with rising ember motes.
-2. WHEN the Hero_Tombstone flares, THE Banshee SHALL turn about 20° toward it with a 0.8 s ease and her eye intensity SHALL ramp from 0.4 to 2.0.
-3. WHEN the eyes peak, THE scene SHALL expand a wail ring `exp(-pow((dist - r) / w, 2))` from the Banshee through the fog over about 2.5 s, offsetting the fog noise, tinting it spectral green and bowing the candle glow outward.
-4. WHEN the wail ring passes, THE Hero_Tombstone SHALL turn spectral green and rise 0.5 units with easeOutBack, with green motes.
+2. WHEN the Hero_Tombstone flares, THE Banshee SHALL lean toward it with a 0.8 s ease (about 6° roll about the view axis, hood peak shifted toward the tombstone) and her eye intensity SHALL ramp from 0.4 to 2.0, with the eye glow sprite scaled about 2.5× at the peak.
+3. WHEN the eyes peak, THE scene SHALL expand a wail ring `exp(-pow((dist - r) / w, 2))` from the Banshee through the fog and across the ground over about 2.5 s, offsetting the fog noise, tinting it spectral green (effective tint at most 0.35) and bowing the candle glow outward.
+4. WHEN the wail ring passes, THE Hero_Tombstone SHALL turn fully spectral-green emissive (not dimmed by fog), with a soft green glow sprite behind it and rising green motes, and rise 0.7 units with easeOutBack; it SHALL hold the green, risen state from `u` 0.70 to 0.85 and settle back to idle by 0.95.
 5. THE scene SHALL ease every Signature_Moment value back to idle before the Loop_Phase reaches 1.0, so that every animated value at `u = 0` equals its limit as `u → 1`.
 6. THE Signature_Moment SHALL add no lights and SHALL cause no shader recompile.
 

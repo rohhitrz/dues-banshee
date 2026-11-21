@@ -74,7 +74,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - Uniform changes only: no new lights and no material or program changes during the event.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
     - Notes: Sky and fog still read charcoal grey at heroT=0.3; nudge the sky gradient and fog colour toward night #0C0A14 violet (palette only) while keeping the moon backlight. Keep the banshee silhouette, rim and eyes exactly as approved at checkpoint 1.
-  - [-] 2.5 Verify and commit
+  - [x] 2.5 Verify and commit
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green.
     - The dev log shows under 40 draw calls and under 60,000 triangles.
     - Commit (for example `feat(web): animate the landing hero loop and signature moment`).
@@ -84,7 +84,8 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - On Rohit's MacBook Air, confirm in a production build (`pnpm --filter web build && pnpm --filter web start`) that the loop runs at about 60 fps with no visible stutter (Chrome DevTools frame-rate meter). Report the draw-call count.
     - Re-check sub-line contrast ≥ 4.5:1 at `heroT=0.62`.
     - Do not start task 3 until this is approved.
-    - _Requirements: 1.6, 5.13, 10.1, 10.3_
+    - Checkpoint 2 feedback (fixed, re-check): a frozen `heroT` uses the live render path with only u fixed (the loop keeps running and re-renders after compile and after every resize); eye glow 2.5× at the peak; wail ring visible in the fog and across the ground (effective tint ≤ 0.35); tombstone fully spectral, out of the fog, with a glow sprite, rise 0.7, held 0.70–0.85, idle by 0.95; a lean (≈ 6° roll + hood-peak shift) instead of the yaw turn; 1,500 soft hem motes drifting up and outward.
+    - _Requirements: 1.6, 5.13, 6.2, 6.3, 6.4, 10.1, 10.3_
 
 - [ ] 3. Tests, Playwright and the final checkpoint
   - [ ] 3.1 Write `apps/web/test/landing-hero-3d-gate.test.ts` and `landing-hero-3d-freeze.test.ts`

@@ -149,28 +149,28 @@ export interface HeroFrame {
   sway: { x: number; y: number };   // camera, whole cycles per loop
   driftAngle: number;   // 2πu, for cloud and fog noise offsets
   flare: number;        // 0..1 ember on Hero_Tombstone
-  turn: number;         // 0..1, × ART.bansheeTurnDeg (20°)
+  turn: number;         // 0..1 lean: × ART.bansheeLeanDeg (6° roll) and ART.bansheeHoodShift
   eye: number;          // ART.eyeIdle (0.4) .. ART.eyePeak (2.0)
   ringRadius: number;   // 0..ART.ringMaxRadius
   ringStrength: number; // 0..1 (envelope)
   resurrect: number;    // 0..1 ember → spectral mix on Hero_Tombstone
-  rise: number;         // 0..0.5 units, easeOutBack
+  rise: number;         // 0..0.7 units, easeOutBack
 }
 export function heroTimeline(u: number): HeroFrame
 ```
 
 Schedule (u; seconds at 40 s/loop). Every ramp uses the smoothstep easing except `rise`:
 
-| Channel | 0 → 0.55 | 0.55–0.58 | 0.58–0.60 | 0.60–0.6725 | 0.6725–0.70 | 0.70–0.75 | 0.75–0.95 | 0.95 → 1 |
-|---|---|---|---|---|---|---|---|---|
-| flare | 0 | 0 → 1 | 1 | 1 | 1 → 0 | 0 | 0 | 0 |
-| turn | 0 | 0 | 0 → 1 (0.8 s) | 1 | 1 | 1 → 0 | 0 | 0 |
-| eye | 0.4 | 0.4 | 0.4 → 2.0 | 2.0 | 2.0 | 2.0 → 0.4 | 0.4 | 0.4 |
-| ringRadius / ringStrength | 0 | 0 | 0 | expands over 2.5 s; strength fades in then out | 0 | 0 | 0 | 0 |
-| resurrect | 0 | 0 | 0 | 0 | 0 → 1 | 1 | 1 → 0 | 0 |
-| rise | 0 | 0 | 0 | 0 | 0 → 0.5 easeOutBack | 0.5 | 0.5 → 0 | 0 |
+| Channel | 0 → 0.55 | 0.55–0.58 | 0.58–0.60 | 0.60–0.6725 | 0.6725–0.70 | 0.70–0.75 | 0.75–0.85 | 0.85–0.95 | 0.95 → 1 |
+|---|---|---|---|---|---|---|---|---|---|
+| flare | 0 | 0 → 1 | 1 | 1 | 1 → 0 | 0 | 0 | 0 | 0 |
+| turn (lean) | 0 | 0 | 0 → 1 (0.8 s) | 1 | 1 | 1 → 0 | 0 | 0 | 0 |
+| eye | 0.4 | 0.4 | 0.4 → 2.0 | 2.0 | 2.0 | 2.0 → 0.4 | 0.4 | 0.4 | 0.4 |
+| ringRadius / ringStrength | 0 | 0 | 0 | expands over 2.9 s; strength fades in then out | 0 | 0 | 0 | 0 | 0 |
+| resurrect | 0 | 0 | 0 | 0 | 0 → 1 | 1 (hold) | 1 (hold) | 1 → 0 | 0 |
+| rise | 0 | 0 | 0 | 0 | 0 → 0.7 easeOutBack | 0.7 (hold) | 0.7 (hold) | 0.7 → 0 | 0 |
 
-The tombstone settles back between 0.75 and 0.95 while the fog passes over it, so every value is back to idle before u = 1 (Requirement 6.5). The candle bow and the fog tint are not separate channels. Shaders derive them from `ringRadius` and `ringStrength` at their own position.
+The tombstone holds the full green, risen state from 0.70 to 0.85 (6 s), then settles back between 0.85 and 0.95, so every value is back to idle before u = 1 (Requirement 6.5). Checkpoint 2 changes: `turn` drives a lean (the quad rolls about 6° around the view axis, pivot at her base, and the hood peak shifts `ART.bansheeHoodShift` toward the tombstone) instead of the 20° yaw. At the eye peak the eye glow sprite scales `ART.eyeGlowPeakScale` (2.5×) and gains `ART.eyeGlowPeakGain`. While `resurrect > 0` the tombstone's height fog is cut by `ART.heroResurrectFogCut · resurrect` and a spectral glow sprite sits just behind it. The candle bow and the fog tint are not separate channels. Shaders derive them from `ringRadius` and `ringStrength` at their own position.
 
 ### Placement (`placement.ts`)
 
@@ -214,16 +214,17 @@ export function buildGraveyardScene(layout: Layout, art: typeof ART): GraveyardS
 | Hero tombstone (0) | One mesh, ShaderMaterial with `flare` / `resurrect` emissive uniforms and the same fog patch | 1 |
 | Trees, fence, gate (0) | Silhouettes merged per kind | 3 |
 | Candle glow (3) | Additive sprite, offset and scale bowed by the ring | 1 |
-| Banshee (4) | One quad, SDF fragment shader, yaw from `turn` | 1 |
-| Eye glow (4) | Additive sprite, intensity from `eye` | 1 |
+| Banshee (4) | One quad, SDF fragment shader, camera-facing yaw plus a lean roll and hood-peak shift from `turn` | 1 |
+| Eye glow (4) | Additive sprite, intensity and scale (up to 2.5×) from `eye` | 1 |
+| Resurrection glow (3) | Additive spectral sprite behind the Hero_Tombstone, intensity from `resurrect`, hidden while idle | 1 |
 | Near fog (5) | 2 planes, as far fog | 2 |
-| Motes (6) | `Points`: 2,000 hem motes (`ART.moteCount`) + 160 event motes, positions in the vertex shader from `(seed, u)`, `gl_PointSize = mix(1, 3, seed) · pixelRatio` | 2 |
+| Motes (6) | `Points`: 1,500 hem motes (`ART.moteCount`) + 160 event motes, positions in the vertex shader from `(seed, u)`, `gl_PointSize = mix(1, 3, seed) · pixelRatio` (hem motes 1.6–3 px), round Gaussian falloff. Hem motes spawn inside the dissolving hem band and drift slowly up and outward, never down | 2 |
 
 About 18 draw calls and under 10k triangles, inside the budget of 40 and 60k. The full-screen transparent layers are the 5 fog planes, against a limit of 6.
 
 - **Height fog:** one `patchHeightFog(material)` applies `onBeforeCompile` to replace `fog_vertex` / `fog_fragment` with exp2 fog times a height factor from a world-position varying. It sets one shared `customProgramCacheKey`, so all patched materials share one program.
 - **Banshee shader:** in quad UV space, `opSmoothUnion` of the hood (ellipse), head (circle), shoulders (rounded box) and train (tapered trapezoid). The domain is warped by 3-octave fbm whose amplitude rises from `ART.warpTop` to `ART.warpHem` over the bottom 30 %. Alpha also fades to 0 across that band. Fill is night `#07080B`. The rim uses `smoothstep` on `-d` within `ART.rimWidth`, times `max(0, dot(sdfNormal, moonDir2D))`, plus a small base. The hood void is a second SDF inset. The eye slits are two thin ellipses inside the void, spectral × `eye`.
-- **Wail ring:** fog, candle and event-mote shaders share `ring = ringStrength · exp(-pow((dist - ringRadius) / ART.ringWidth, 2))`, with `dist` measured from the Banshee anchor in world xz. In fog, `ring` offsets the noise domain and mixes the colour toward spectral by at most `ART.ringTintMax` (0.35), so the fills never turn saturated green.
+- **Wail ring:** fog, ground, candle and event-mote shaders share `ring = ringStrength · exp(-pow((dist - ringRadius) / ART.ringWidth, 2))`, with `dist` measured from the Banshee anchor in world xz. In fog, `ring` offsets the noise domain and adds a soft spectral glow inside the band as light (premultiplied output; the plane's alpha stays ≤ 0.12). Each plane adds a share of `ART.ringTintMax` (0.35), so overlapping bands stay within it. The ground mixes toward spectral inside the band after its fog, so the band visibly sweeps across it. Both fade out left of screen x 0.5, and the fills never turn saturated green.
 - **Dithering:** every gradient shader ends with `color += (hash12(gl_FragCoord.xy) - 0.5) / 255.0` from `shaders/common.ts`.
 - **No lights, no shadows.** Every material is Basic or Shader. The signature moment only changes uniforms, so no program recompiles (Requirement 6.6).
 
@@ -236,9 +237,9 @@ export const ART = {
   seed: 1031, fogDensity: 0.045, fogHeightFalloff: 0.35, fogLayerMaxAlpha: 0.12,
   moonScreen: { x: 0.8, y: 0.74 }, bansheeScreenX: 0.8, bansheeHeightFrac: 0.4,   // 35–45 %
   minAspect: 1.2, maxAspect: 2.6, vFovDeg: 35, rimWidth: 0.025,
-  eyeIdle: 0.4, eyePeak: 2.0, bobAmplitude: 0.03, bobCyclesPerLoop: 7, bansheeTurnDeg: 20,
-  ringMaxRadius: 14, ringWidth: 1.2, ringTintMax: 0.35, riseUnits: 0.5,
-  graveCount: { min: 20, max: 30 }, moteCount: 2000, eventMoteCount: 160, /* field box, zones, warpTop/Hem … */
+  eyeIdle: 0.4, eyePeak: 2.0, bobAmplitude: 0.03, bobCyclesPerLoop: 7, bansheeLeanDeg: 6,
+  ringMaxRadius: 14, ringWidth: 1.6, ringTintMax: 0.35, riseUnits: 0.7,
+  graveCount: { min: 20, max: 30 }, moteCount: 1500, eventMoteCount: 160, /* field box, zones, warpTop/Hem … */
 } as const;
 ```
 
@@ -296,7 +297,7 @@ Expected timeline values (pinned by tests, ε = 1e-6):
 | 0 | 0 | 0 | 0.4 | 0 | 0 | 0 |
 | 0.55 | 0 | 0 | 0.4 | 0 | 0 | 0 |
 | 0.62 | 1 | 1 | 2.0 | > 0 | 0 | 0 |
-| 0.75 | 0 | 0 | 0.4 | 0 | 1 | 0.5 |
+| 0.75 | 0 | 0 | 0.4 | 0 | 1 | 0.7 |
 | 0.99 | 0 | 0 | 0.4 | 0 | 0 | 0 |
 
 ## Correctness Properties
@@ -311,7 +312,7 @@ Expected timeline values (pinned by tests, ε = 1e-6):
 
 ### Property 2: The loop has no seam and stays in range
 
-*For any* u in `[0, 1)`, every `HeroFrame` channel lies in its range (eye in `[0.4, 2.0]`, turn, flare, resurrect and ringStrength in `[0, 1]`, rise in `[0, 0.5 + overshoot]`, |bob| ≤ 0.03). *For every* channel, `heroTimeline(0)` equals `heroTimeline(1 − 1e-9)` within 1e-6. *For any* u outside `[0.55, 0.95]`, flare, turn, ringStrength, resurrect and rise are 0 and eye is 0.4.
+*For any* u in `[0, 1)`, every `HeroFrame` channel lies in its range (eye in `[0.4, 2.0]`, turn, flare, resurrect and ringStrength in `[0, 1]`, rise in `[0, 0.7 + overshoot]`, |bob| ≤ 0.03). *For every* channel, `heroTimeline(0)` equals `heroTimeline(1 − 1e-9)` within 1e-6. *For any* u outside `[0.55, 0.95]`, flare, turn, ringStrength, resurrect and rise are 0 and eye is 0.4.
 
 **Validates: Requirements 5.1, 5.8, 6.5, 9.3**
 
