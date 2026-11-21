@@ -79,7 +79,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - The dev log shows under 40 draw calls and under 60,000 triangles.
     - Commit (for example `feat(web): animate the landing hero loop and signature moment`).
     - _Requirements: 5.13, 9.5_
-  - [ ] 2.6 **Checkpoint 2: stop**
+  - [x] 2.6 **Checkpoint 2: stop**
     - Rohit sends Claude screenshots of `/landing?heroT=0`, `?heroT=0.62` and `?heroT=0.99` (dev). Check that 0 and 0.99 look the same apart from the slow drift.
     - On Rohit's MacBook Air, confirm in a production build (`pnpm --filter web build && pnpm --filter web start`) that the loop runs at about 60 fps with no visible stutter (Chrome DevTools frame-rate meter). Report the draw-call count.
     - Re-check sub-line contrast ≥ 4.5:1 at `heroT=0.62`.
