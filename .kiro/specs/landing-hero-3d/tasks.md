@@ -47,7 +47,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - Check by hand with `pnpm --filter web dev`: `/landing` at 375 px shows the Lite_Hero unchanged. With OS reduced motion on there is no canvas. At ≥ 768 px the hero is full-bleed and vertically centred, and the text does not move when the canvas fades in.
     - Commit (for example `feat(web): add landing hero 3D runtime and static graveyard`).
     - _Requirements: 1.4, 2.3, 9.5_
-  - [ ] 1.7 **Checkpoint 1: stop**
+  - [x] 1.7 **Checkpoint 1: stop**
     - Rohit sends Claude screenshots of `/landing?heroT=0.3` (dev). Report the logged draw-call and triangle counts. Do not start task 2 until the look is approved.
     - At this checkpoint, tune the `ART` values, the scrim alpha and its stops. With the DevTools contrast picker on the last line of the sub-line, the reading must be ≥ 4.5:1.
     - If the Banshee is not approved: replace her with eyes in the fog only (two eye slits and a glow behind the gate), keep the rest, and commit that before task 2.
@@ -73,6 +73,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - Wail ring `ringStrength · exp(-pow((dist - ringRadius) / ringWidth, 2))` in the fog (noise offset, spectral tint ≤ `ringTintMax`), the candle glow (bowed outward) and the event motes.
     - Uniform changes only: no new lights and no material or program changes during the event.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
+    - Notes: Sky and fog still read charcoal grey at heroT=0.3; nudge the sky gradient and fog colour toward night #0C0A14 violet (palette only) while keeping the moon backlight. Keep the banshee silhouette, rim and eyes exactly as approved at checkpoint 1.
   - [ ] 2.5 Verify and commit
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green.
     - The dev log shows under 40 draw calls and under 60,000 triangles.
