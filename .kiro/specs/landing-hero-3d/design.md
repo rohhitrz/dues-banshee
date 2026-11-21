@@ -10,14 +10,14 @@ New units:
   - three-free, unit-tested: `gate.ts`, `freeze.ts`, `timeline.ts`, `placement.ts`, `art.ts`.
   - three-based: `stage.ts`, `graveyard-scene.ts`, `shaders/*.ts` (GLSL strings).
 
-Small edits: `page.tsx` renders `<HeroCanvas />` inside the Hero; `landing.module.css` gets the left-half layout and the readability scrim; `apps/web/package.json` gets `three` and `@types/three`.
+Small edits: `page.tsx` renders `<HeroCanvas />` inside the Hero; `landing.module.css` gets the full-bleed, vertically centred hero at ≥ 768 px and the readability scrim; `apps/web/package.json` gets `three` and `@types/three`.
 
 Design decisions:
 - **Three-free modules carry all logic that can be tested.** Gate, freeze parsing, the loop timeline and placement are plain functions with no `three` import, so Vitest runs them in the existing `node` environment. The three-based files only turn their output into GPU state.
 - **One timeline function drives everything.** `heroTimeline(u)` returns every animated value for a Loop_Phase. The scene copies these values into uniforms and transforms once per frame. A frozen `heroT` and a live clock go through the same path, so a screenshot at `heroT=0.62` is the frame a visitor sees at 24.8 s.
 - **Periodic motion fits the loop exactly.** A value that repeats inside the loop uses a whole number of cycles per 40 s, so `u = 0` and `u → 1` match. That makes the hover bob 7 cycles per loop, a period of 40/7 ≈ 5.71 s. The roadmap's 6 s would leave a seam: 40/6 is not a whole number. Cloud and fog noise drift move the noise domain around a circle (`offset = R·(cos 2πu, sin 2πu)`) instead of in a straight line. Treadmill tombstones move one wrap length L per loop. Each mote's phase is `fract(seed + k·u)` with a whole number k.
 - **The time-only clock removes delta-time bugs.** No value integrates over frames. The Stage advances its clock by `min(dt, 0.1 s)`, so a background-tab pause or a long frame can only delay the loop and can never break the scene state.
-- **No layout shift.** The left-half layout and the scrim apply at ≥ 768 px whether or not the live render runs (Requirement 1.4). The canvas is `position: absolute; inset: 0` and starts at opacity 0.
+- **No layout shift.** The full-bleed layout, the hero height and the scrim apply at ≥ 768 px whether or not the live render runs (Requirement 1.4). The canvas is `position: absolute; inset: 0` and starts at opacity 0.
 - **Opaque pass first.** three.js draws opaque objects before transparent ones. The sky (`depthTest: false`, `depthWrite: false`, `renderOrder -1`) and the opaque graves draw in the opaque pass. Moon rays, far fog, Banshee, near fog and motes follow in the transparent pass by explicit `renderOrder`. Depth testing keeps the rays and far fog behind the graves, so the result matches the order in Requirement 5.11.
 - **Noise is written fresh.** `shaders/noise.ts` holds a new hash and value-noise fbm. Nothing comes from meridian or an older `lib/three`. `apps/web/lib/three/` does not exist and is not created.
 
@@ -62,7 +62,7 @@ stateDiagram-v2
 | File | Change |
 |---|---|
 | `apps/web/app/(site)/landing/page.tsx` | Import `HeroCanvas` and render it inside the Hero, after the candle `<div>`. No other change. |
-| `apps/web/app/(site)/landing/landing.module.css` | Replace `.hero > *:not(.fog):not(.candle)` with `.heroTitle, .heroSub, .hero .cta { position: relative; z-index: 2 }`. Add `.hero::after` (scrim, z-index 1) and the `@media (min-width: 768px)` left-half rules. |
+| `apps/web/app/(site)/landing/landing.module.css` | Replace `.hero > *:not(.fog):not(.candle)` with `.heroTitle, .heroSub, .hero .cta { position: relative; z-index: 2 }`. Add `.hero::after` (scrim, z-index 1). Add the `@media (min-width: 768px)` Hero rules: full-bleed (`max-width: none`, copy kept in the 1180 px column by `padding-inline`), `min-height: min(92svh, 900px)`, vertically centred flex column, text in the left half of the column. Below 768 px unchanged. |
 | `apps/web/components/landing/HeroCanvas.tsx` | New client component, default export. |
 | `apps/web/components/landing/hero-canvas.module.css` | New. `.canvas` (absolute, inset 0, z-index 0, opacity 0, `transition: opacity 600ms ease`, `pointer-events: none`), `.visible { opacity: 1 }`. |
 | `apps/web/lib/landing-hero-3d/{gate,freeze,timeline,placement,art}.ts` | New, three-free. |
@@ -208,7 +208,7 @@ export function buildGraveyardScene(layout: Layout, art: typeof ART): GraveyardS
 | Object (renderOrder) | Build | Draw calls |
 |---|---|---|
 | Sky (−1) | Back-side `SphereGeometry(…, 32, 16)` + ShaderMaterial: night gradient, 4-octave fbm clouds offset by `driftAngle`, moon disc + halo in one shader at the moon direction from `resize` | 1 |
-| Moon rays (1) | 4 quads merged into one BufferGeometry, additive, streak noise, edge fades | 1 |
+| Moon rays (1) | 4 quads merged into one BufferGeometry, additive, streak noise, edge fades, kept at screen x ≥ 0.5 | 1 |
 | Far fog (2) | 3 camera-facing planes, fbm (3 octaves) + UV-edge and near-camera fade, alpha ≤ `ART.fogLayerMaxAlpha`, ring uniforms | 3 |
 | Ground (0, opaque) | Plane, MeshBasicMaterial with patched height fog, procedural darkening offset by `treadmill` | 1 |
 | Graves (0, opaque) | InstancedMesh of a low-poly tombstone (≈ 40 tris), per-instance matrix updated from `treadmill` | 1 |
@@ -247,21 +247,44 @@ These are starting values that get tuned at checkpoint 1. The tests pin the rang
 
 ### Hero CSS (`landing.module.css`)
 
+The Hero shares the `.section, .sectionAlt, .hero` base rule (`max-width: 1180px`, centred, `padding-inline: clamp(20px, 5vw, 48px)`). At ≥ 768 px the Hero overrides it to run full-bleed. Below 768 px nothing changes.
+
 ```css
-.hero::after {               /* readability scrim, always on at ≥ 768 px */
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(7, 8, 11, 0.85) 0%, rgba(7, 8, 11, 0.85) 50%, rgba(7, 8, 11, 0) 70%);
-  display: none;
+/* Copy above the canvas (z 0) and the scrim (z 1). Replaces .hero > *:not(.fog):not(.candle). */
+.heroTitle, .heroSub, .hero .cta { position: relative; z-index: 2; }
+
+.hero::after {               /* readability scrim, ≥ 768 px only */
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; display: none;
+  background: linear-gradient(90deg, rgba(7, 8, 11, 0.75) 0%, rgba(7, 8, 11, 0.75) 40%, rgba(7, 8, 11, 0) 62%);
 }
+
 @media (min-width: 768px) {
+  .hero {
+    max-width: none;                                   /* full page width */
+    padding-inline: max(clamp(20px, 5vw, 48px), calc((100% - 1180px) / 2));   /* copy stays in the 1180 px column */
+    min-height: min(92svh, 900px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;                           /* keeps the CTA at its own width */
+    text-align: left;
+  }
   .hero::after { display: block; }
   .heroTitle { max-width: min(820px, 50%); }
-  .heroSub { max-width: min(560px, 50%); }   /* left half, existing caps kept */
-  .hero { text-align: left; }
+  .heroSub { max-width: min(560px, 50%); }            /* left half of the column, existing caps kept */
 }
 ```
 
-**Contrast bound:** with alpha 0.85 of `#07080B` over the text column, the brightest possible backdrop is moonlight `#F3EBD3`, the brightest Palette colour. That composites to about rgb(42, 42, 41). The sub-line `#c9c4b7` against it gives about 8:1 and the bone h1 about 10:1, both above 4.5:1 for any frame (Requirement 1.6). The CTA sets its own background. `rgba(7, 8, 11, …)` is the existing `#07080b` already used in this file. Below 768 px nothing changes.
+- **Full-bleed layers:** the fog (`left: -15%; right: -15%`), the candle, the canvas (`inset: 0`) and the scrim (`inset: 0`) are absolutely positioned inside the Hero, so at ≥ 768 px they cover the full page width and no vertical edge shows on wide screens. `.hero { overflow: hidden }` stays, so the fog's overhang causes no horizontal scroll. The border-top of the following sections is unchanged.
+- **Centring:** the flex column centres the h1, sub-line and CTA vertically inside `min(92svh, 900px)`. The existing `padding-block` still applies, so short viewports grow the Hero instead of clipping it. The fog, candle, canvas and scrim are absolute, so they are not flex items.
+- **No layout shift:** none of these rules depends on the live render (Requirement 1.4).
+- **Starting values:** the scrim alpha (0.75) and its stops (40 %, 62 %) are tuned at checkpoint 1.
+
+**Contrast bound** (Requirement 1.6). The worst case is the scene drawing moonlight `#F3EBD3`, the brightest Palette colour, directly behind the text.
+- **Full-alpha zone (0–40 % of the width).** At alpha 0.75 of `#07080B` over `#F3EBD3`, the composite is about rgb(66, 65, 61), relative luminance about 0.053. The sub-line `#c9c4b7` (luminance about 0.55) gives about 5.9:1. The bone h1 (about 0.80) gives about 8.3:1. The CTA sets its own background. 4.5:1 holds for any colour the scene can draw, down to a scrim alpha of about 0.69.
+- **Fade zone (40–50 %).** The text column ends at or before 50 % of the width: `max-width: 50%` of the content box plus symmetric padding puts its widest right edge at the centre. There the scrim falls from 0.75 to about 0.41. At 0.41, 4.5:1 for the sub-line holds only while the scene behind it stays at or below sRGB grey ≈ 130 (luminance ≈ 0.22). Art direction keeps every bright element in the right half (moon, moon rays, Banshee rim, eyes, motes, Hero_Tombstone and candle glow at screen x ≥ 0.5). The left half then holds only night sky, ground, graves and fog at alpha ≤ 0.12 per layer, all far below that grey.
+- **Checkpoint check.** At checkpoint 1 (`heroT=0.3`) and checkpoint 2 (`heroT=0.62`, wail ring at its widest), the DevTools contrast picker on the last line of the sub-line must read ≥ 4.5:1. If it does not, move the 40 % stop right before lowering anything else.
+- `rgba(7, 8, 11, …)` is the existing `#07080b` already used in this file.
 
 ## Data Models
 
