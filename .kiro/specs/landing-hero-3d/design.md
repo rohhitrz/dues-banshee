@@ -255,7 +255,8 @@ These are starting values that get tuned at checkpoint 1. The tests pin the rang
 }
 @media (min-width: 768px) {
   .hero::after { display: block; }
-  .heroTitle, .heroSub { max-width: 50%; }   /* left half; the existing 820px and 560px caps still apply */
+  .heroTitle { max-width: min(820px, 50%); }
+  .heroSub { max-width: min(560px, 50%); }   /* left half, existing caps kept */
   .hero { text-align: left; }
 }
 ```
