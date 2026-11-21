@@ -137,6 +137,78 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 - **Full (bonus, only if voice is on track on 26 Nov):** the meridian 3D hero, a pinned ladder and the dot-field. Disclose the meridian code in the README.
 - **Best Startup:** landing-3d is the startup website for the Best Startup category (its URL goes in the Devpost website field).
 
+### 8b. landing-hero-3d — UI tier, Supervised, 1 review (Sun 22 Nov, time-boxed)
+
+- **Why:** the first frame of the demo video, the Best Startup website, and a reusable clip/still for the video cold open, social post, blog header and Devpost cover. Visual direction is inspired by Rohit's earlier design study (meridian-cinematic-landing); **no code is copied from it**. Everything is written fresh from this section.
+
+- **Scope:** only the `/landing` hero gets a live three.js background. The h1, sub-line and CTA keep the same copy, DOM order and links; on viewports ≥ 768 px the hero text sits left-aligned in the left half so the banshee owns the right third. Every other section stays Lite. No GSAP, no post-processing passes, no scroll-driven scenes, no change to any other route, the proxy or `/`.
+
+- **Fallback = today's Lite hero:** the existing fog and candle decoration stays. The canvas sits above it and fades in (opacity 0 → 1 over 600 ms) only after `renderer.compileAsync` and the first rendered frame. Without a live render, the page looks exactly like today.
+
+- **Live render only when all hold:** WebGL is available (checked in a module with no three import), `prefers-reduced-motion` is not `reduce`, viewport width ≥ 768 px. Pure function `shouldRenderLive({ webgl, reducedMotion, width })`.
+
+- **Runtime:** client component `apps/web/components/landing/HeroCanvas.tsx`, loaded with `next/dynamic` `ssr: false`) inside the hero; three.js is reached only through that dynamic import. `apps/web/lib/landing-hero-3d/stage.ts` owns the WebGLRenderer: sizes to the canvas box (ResizeObserver), DPR capped at 1.5 and dropped to 1.0 if the 60-frame average frame time > 20 ms, renders only while the hero is on screen (IntersectionObserver) and the tab is visible `setAnimationLoop(null)` otherwise), frame delta clamped. Safe under React StrictMode double mount; on unmount dispose geometries, materials, textures and the renderer. On WebGL context loss hide the canvas. Canvas `aria-hidden`, `pointer-events: none`; no text inside WebGL.
+
+- **Art direction constants** in `apps/web/lib/landing-hero-3d/art.ts` (the only place for colours and tuning numbers): palette night `#0C0A14` / `#07080B`, bone `#ECE7DB`, spectral `#7CE8C0`, ember `#FF8A3D`, moonlight `#F3EBD3`; fog density; moon screen position (upper right); banshee height 35–45 % of the viewport, right third; max alpha per fog layer 0.12; rim width; eye intensity idle 0.4 / peak 2.0. No colour outside the palette.
+
+- **Scene** `apps/web/lib/landing-hero-3d/graveyard-scene.ts`. Every animated value is a pure function of loop phase `u = (t mod 40 s) / 40`, so the loop is seamless and any frame is reproducible.
+
+  - Camera nearly still (slow sway only); the world drifts toward the camera on a treadmill (tombstones wrap with `z mod L`, wrap happens inside the far fog).
+
+  - Sky: back-side sphere ShaderMaterial, night gradient, ≤ 4-octave fbm clouds drifting slowly, large moon disc + halo sprite upper right, 3–4 faint additive moon-ray quads with streaky noise and edge fades. Sky drawn first, `depthWrite: false`.
+
+  - Fog: built-in exp2 fog patched with `onBeforeCompile` into height fog (thicker near the ground) + 5 camera-facing fbm fog planes at different depths, alpha ≤ 0.12 each, faded at UV edges and near the camera (no visible plane edges).
+
+  - Ground and graves: dark ground, 20–30 low-poly tombstones (InstancedMesh, seeded height and tilt), a few bare-tree and iron-fence silhouettes, a cemetery gate with a warm candle glow sprite. Custom/Basic materials only, no scene lights, no shadows.
+
+  - **The banshee ("The Herald"):** planted on a rise behind the gate, in front of the moon disc, yaw-only billboard. One quad whose fragment shader draws a 2D SDF: hood + head + shoulders + tapering train joined with smooth unions, warped by 3-octave fbm that grows toward the hem so the bottom 30 % dissolves into fog. Fill `#07080B`, moonlight rim from the SDF edge (stronger on the moon side), hood interior a void with two thin horizontal spectral-green eye slits + additive glow sprite. Idle: ±3 cm hover bob on a 6 s period, nothing else. 1,500–2,500 additive motes stream from the hem, positions computed in the vertex shader from (seed, u), 1–3 px.
+
+  - **Signature moment (u 0.55–0.75):** one separate hero tombstone flares ember (emissive ramp + rising ember motes) → the banshee turns ~20° toward it (0.8 s ease) and her eyes ramp 0.4 → 2.0 → a wail ring `exp(-pow((dist - r) / w, 2))` expands from her through the fog over ~2.5 s, offsetting fog noise and tinting it spectral green, and the candle glow bows outward → the tombstone turns spectral green and rises 0.5 units (easeOutBack) with green motes (resurrection) → everything eases back to idle before u = 1.0 so the loop has no seam. No new lights during the event (no shader recompiles).
+
+  - Render order set explicitly: sky → moon rays → far fog → graves → banshee → near fog → motes. 1/255 hash dithering in every gradient shader (no banding). Budget: < 40 draw calls, < 60k triangles, ≤ 6 full-screen transparent layers.
+
+  - Placement (tombstones, trees, fence, hero tombstone) comes from a pure deterministic function of the seed; no tombstone on the path or in front of the banshee.
+
+  - **Avoid:** any face, mouth, hands, skull or skin; red or blood; jump scares, screen shake, white flashes, glitch or chromatic aberration; fast motion or the banshee moving toward the camera; saturated green fills; glow on everything; cartoon ghost shapes; uniform particle blobs; a rigged mesh, cloth simulation or raymarching.
+
+  - Readability: a dark gradient behind the hero text keeps the h1, sub-line and CTA at ≥ 4.5:1 contrast.
+
+- **Dev-only freeze:** when `process.env.NODE_ENV !== "production"`, `/landing?heroT=<0..1>` freezes the loop phase for screenshots. Ignored in production.
+
+- **Dependencies:** `three@0.187.0` (dependency) and `@types/three@0.187.0` (devDependency), exact versions, in `apps/web` only, installed with `--ignore-scripts`. Both released 30 Oct 2026 (older than 7 days); do not touch `minimumReleaseAgeExclude`. No other new packages.
+
+- **Money lint:** the 3D code lives outside `app/(site)/landing` and `lib/landing` (shader maths uses division). It holds no money, dates or legal values and imports nothing from `@dues-banshee/engine`, `@dues-banshee/db`, `@dues-banshee/agent` or `@dues-banshee/voice`.
+
+- **Build order with checkpoints (Rohit sends Claude screenshots before the next task):**
+
+  1. Runtime, gate and the **static composition** (sky, moon, banshee silhouette with eyes, graves, gate, fog, no motion). Checkpoint 1 at `heroT` 0.3.
+
+  2. Motion, motes and the signature moment. Checkpoint 2 at `heroT` 0, 0.62 and 0.99.
+
+  3. Tests and Playwright.
+
+- **Fallback inside the time box:** if the banshee is not approved at checkpoint 1, replace her with eyes-in-fog only (two eye slits + glow in the fog behind the gate) and keep the rest.
+
+- **Tests:**
+
+  - `shouldRenderLive` truth table (WebGL off, reduced motion, width 767 / 768).
+
+  - Deterministic placement: same seed → same layout; counts within the ranges above; nothing on the path or in front of the banshee.
+
+  - Loop phase helpers: signature-moment values at u 0, 0.55, 0.62, 0.75, 0.99; values at u = 0 equal values at u → 1 (no seam).
+
+  - Source scan: `three` imported only under `lib/landing-hero-3d/`; `HeroCanvas.tsx` reaches it only through a dynamic import; no other file imports `three`; the new files import none of the four packages above and contain no `₹`; colour hex literals only in `art.ts`.
+
+  - Existing landing render, money-lint, landing-isolation, seo, signin-link and proxy tests pass unchanged.
+
+  - Playwright: `/landing` returns 200 with the h1 visible; with `reducedMotion: "reduce"` there is no hero canvas.
+
+- **Non-goals:** GSAP, post-processing, sound, scroll scenes, 3D in any other section, live render on phones, a pre-rendered poster, text inside WebGL, a debug GUI package.
+
+- **README (23 Nov):** one line: the hero's visual direction is inspired by the author's earlier design study; no code reused.
+
+- **Kill rule:** if the checkpoint is not green and the hero does not look good by Sun 22 Nov night, revert this spec's commits; Lite stays live.
+
 ## Cut
 - `owner-voice-commands` (decided 13 Nov).
 - **If late, shrink in this order:** landing Full → Lite, then guardrails down to the citation check only, then debtor-ui actions to the demo path only.
