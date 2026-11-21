@@ -1,10 +1,14 @@
 /**
  * The Banshee ("The Herald"), landing-hero-3d Requirements 5.6 and 5.7.
- * One quad; the fragment shader draws a 2D SDF in quad space where the height
- * is 1 and x runs over ±uQuadAspect/2: hood, head, shoulders and a tapering
- * train joined by smooth unions, warped by 3-octave fbm that grows toward the
- * hem so the bottom 30 % dissolves. Faceless: the hood interior is a void with
- * two thin eye slits. No hands, no face, no mouth.
+ * One quad; the fragment shader draws a 2D SDF in figure space where the
+ * height is 1 and x = 0 is her centre line (the quad is shifted left by
+ * uQuadCenterX so the train can trail down-left). Pieces, joined by smooth
+ * unions: a hood with a pointed peak tilted slightly forward, narrow sloped
+ * shoulders and arms (tapered capsules, no corners), a robe that narrows at the
+ * waist and widens into a long train curving down-left, and three veil tatters
+ * hanging from the arms that thin out and break up toward their ends. 3-octave
+ * fbm warp grows toward the hem; the bottom 40 % dissolves into fog. Faceless:
+ * the hood interior is a void with two thin eye slits. No hands, no face, no mouth.
  */
 import { COMMON_GLSL } from "./common";
 import { NOISE_GLSL } from "./noise";
@@ -23,7 +27,9 @@ uniform vec3 uMoonlight;
 uniform vec3 uSpectral;
 uniform vec2 uMoonDir2D;
 uniform float uQuadAspect;
-uniform float uRimWidth;
+uniform float uQuadCenterX;
+uniform float uRimPx;
+uniform float uEdgePx;
 uniform float uRimStrength;
 uniform float uWarpTop;
 uniform float uWarpHem;
@@ -34,43 +40,69 @@ varying vec2 vUv;
 ${COMMON_GLSL}
 ${NOISE_GLSL}
 
-float sdCircle(vec2 p, float r) { return length(p) - r; }
 float sdEllipse(vec2 p, vec2 r) {
   float k0 = length(p / r);
   float k1 = length(p / (r * r));
   return k0 * (k0 - 1.0) / max(k1, 1e-5);
 }
-float sdRoundBox(vec2 p, vec2 b, float r) {
-  vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
-// Isosceles trapezoid: half-width r1 at the bottom, r2 at the top, half-height he.
-float sdTrapezoid(vec2 p, float r1, float r2, float he) {
-  vec2 k1 = vec2(r2, he);
-  vec2 k2 = vec2(r2 - r1, 2.0 * he);
-  p.x = abs(p.x);
-  vec2 ca = vec2(p.x - min(p.x, (p.y < 0.0) ? r1 : r2), abs(p.y) - he);
-  vec2 cb = p - k1 + k2 * clamp(dot(k1 - p, k2) / dot(k2, k2), 0.0, 1.0);
-  float s = (cb.x < 0.0 && ca.y < 0.0) ? -1.0 : 1.0;
-  return s * sqrt(min(dot(ca, ca), dot(cb, cb)));
+// Capsule from a (radius ra) to b (radius rb), linearly tapered.
+float sdTaper(vec2 p, vec2 a, vec2 b, float ra, float rb) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - mix(ra, rb, h);
 }
 float smoothUnion(float a, float b, float k) {
   float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
   return mix(b, a, h) - k * h * (1.0 - h);
 }
 
+// Robe: centre line curves down-left, half-width narrows to the waist then widens into the train.
+float robe(vec2 p) {
+  float top = 0.74;
+  float t = clamp((top - p.y) / top, 0.0, 1.0);
+  float cx = -0.24 * t * t;
+  float w = mix(0.07, 0.06, smoothstep(0.0, 0.32, t)) + 0.13 * pow(smoothstep(0.28, 1.0, t), 1.4);
+  float d = abs(p.x - cx) - w;
+  return max(d * 0.9, p.y - top);
+}
+
+// Veil tatter hanging from (sx, sy): length len, sideways bend, thinning and fraying toward the end.
+float tatter(vec2 p, float sx, float sy, float len, float bend, float w0, float seed) {
+  float t = (sy - p.y) / len;
+  float tc = clamp(t, 0.0, 1.0);
+  float cx = sx + bend * tc * tc + 0.008 * sin(tc * 9.0 + seed * 6.0);
+  float hw = mix(w0, 0.002, pow(tc, 0.8));
+  float d = abs(p.x - cx) - hw;
+  d = max(d, max(-t, t - 1.0) * len);
+  // Fray: the end breaks into fragments (picked up by the motes in task 2).
+  float fray = smoothstep(0.45, 1.0, tc) * (0.012 + 0.02 * vnoise(vec2(p.y * 60.0, seed * 13.0)));
+  return d + fray;
+}
+
 float figure(vec2 p) {
-  float hood = sdEllipse(p - vec2(0.0, 0.835), vec2(0.11, 0.14));
-  float head = sdCircle(p - vec2(0.0, 0.82), 0.075);
-  float shoulders = sdRoundBox(p - vec2(0.0, 0.68), vec2(0.17, 0.06), 0.06);
-  float train = sdTrapezoid(p - vec2(0.0, 0.36), 0.07, 0.18, 0.34);
-  float d = smoothUnion(hood, head, 0.02);
-  d = smoothUnion(d, shoulders, 0.05);
-  return smoothUnion(d, train, 0.08);
+  // Hood: slim shell plus a pointed peak tilted slightly forward (screen left).
+  float hood = sdEllipse(p - vec2(0.0, 0.83), vec2(0.085, 0.112));
+  hood = smoothUnion(hood, sdTaper(p, vec2(0.0, 0.86), vec2(-0.028, 0.99), 0.07, 0.004), 0.03);
+  // Narrow sloped shoulders and arms.
+  float sh = min(
+    sdTaper(p, vec2(0.0, 0.775), vec2(-0.092, 0.70), 0.05, 0.03),
+    sdTaper(p, vec2(0.0, 0.775), vec2(0.092, 0.70), 0.05, 0.03));
+  float arms = min(
+    sdTaper(p, vec2(-0.092, 0.70), vec2(-0.118, 0.56), 0.03, 0.02),
+    sdTaper(p, vec2(0.092, 0.70), vec2(0.116, 0.57), 0.03, 0.02));
+  float d = smoothUnion(hood, sh, 0.035);
+  d = smoothUnion(d, arms, 0.02);
+  d = smoothUnion(d, robe(p), 0.05);
+  // Veil tatters from the arms.
+  float v = tatter(p, -0.122, 0.60, 0.46, -0.11, 0.02, 1.0);
+  v = min(v, tatter(p, 0.118, 0.61, 0.50, -0.03, 0.018, 2.0));
+  v = min(v, tatter(p, -0.10, 0.64, 0.34, -0.15, 0.014, 3.0));
+  return smoothUnion(d, v, 0.012);
 }
 
 void main() {
-  vec2 p0 = vec2((vUv.x - 0.5) * uQuadAspect, vUv.y);
+  vec2 p0 = vec2((vUv.x - 0.5) * uQuadAspect + uQuadCenterX, vUv.y);
 
   // Warp grows toward the hem.
   float hem = 1.0 - smoothstep(0.0, uHemFrac, p0.y);
@@ -79,21 +111,26 @@ void main() {
   vec2 p = p0 + w * 2.0 * amp;
 
   float d = figure(p);
-  float aa = max(fwidth(d), 1e-4);
-  float inside = 1.0 - smoothstep(-aa, aa, d);
+  float fw = max(fwidth(d), 1e-5);
+  float inside = 1.0 - smoothstep(-uEdgePx * fw, uEdgePx * fw, d);
 
-  // Bottom 30 % dissolves into the fog.
-  float dissolve = smoothstep(0.0, uHemFrac, p0.y + (fbm(p0 * 10.0 + uWarpOffset, 3) - 0.5) * 0.14);
+  // Bottom 40 % dissolves into the fog.
+  float dissolve = smoothstep(0.0, uHemFrac, p0.y + (fbm(p0 * 10.0 + uWarpOffset, 3) - 0.5) * 0.16);
+  // Fade before the quad edges, so nothing is ever clipped by the quad.
+  float quadFade = smoothstep(0.0, 0.04, vUv.x) * (1.0 - smoothstep(0.96, 1.0, vUv.x))
+                 * (1.0 - smoothstep(0.985, 1.0, vUv.y));
 
   // Fill with a faint cloth variation around the palette fill.
   vec3 col = uFill * (0.9 + 0.2 * fbm(p * 18.0, 3));
 
-  // Moonlight rim from the SDF edge, stronger on the moon side.
+  // Thin moonlight rim on the moon-facing edges only; none on the far side, none in the hem.
   vec2 n = vec2(dFdx(d), dFdy(d));
   n = n / max(length(n), 1e-6);
-  float rim = (1.0 - smoothstep(0.0, uRimWidth, -d)) * inside;
-  float side = 0.3 + 0.7 * max(dot(n, uMoonDir2D), 0.0);
-  col = mix(col, uMoonlight * uRimStrength, rim * side * (1.0 - hem * 0.8));
+  float rim = (1.0 - smoothstep(0.0, uRimPx * fw, -d)) * inside;
+  float side = smoothstep(0.2, 0.75, dot(n, uMoonDir2D));
+  // Backlit from behind her head: the rim fades out below the arms.
+  float upper = smoothstep(0.5, 0.72, p0.y);
+  col = mix(col, uMoonlight * uRimStrength, rim * side * upper);
 
   // Hood void (unwarped, so the slits stay crisp) and the two eye slits.
   float dVoid = sdEllipse(p0 - vec2(0.0, 0.815), vec2(0.065, 0.085));
@@ -103,7 +140,7 @@ void main() {
   float slit = 1.0 - smoothstep(0.0, 0.004, sdEllipse(q, vec2(0.018, 0.0038)));
   col += uSpectral * uEye * slit * inVoid;
 
-  float a = inside * dissolve;
+  float a = inside * dissolve * quadFade;
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
   gl_FragColor.rgb += dither255(gl_FragCoord.xy);

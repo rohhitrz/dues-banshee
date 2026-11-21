@@ -24,8 +24,6 @@ export interface HeroFrame {
   bob: number;
   /** Camera sway, metres. */
   sway: { x: number; y: number };
-  /** Treadmill phase (u): grave z offset = treadmill · L, wrapped by z mod L. */
-  treadmill: number;
   /** 2πu, for cloud and fog noise offsets on a circle. */
   driftAngle: number;
   /** 0..1 ember flare on the Hero_Tombstone. */
@@ -49,7 +47,6 @@ export const IDLE_FRAME: Readonly<HeroFrame> = Object.freeze({
   u: 0,
   bob: 0,
   sway: Object.freeze({ x: 0, y: 0 }),
-  treadmill: 0,
   driftAngle: 0,
   flare: 0,
   turn: 0,

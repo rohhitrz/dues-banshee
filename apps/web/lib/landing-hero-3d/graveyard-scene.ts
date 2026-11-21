@@ -11,8 +11,8 @@
  *   moon rays 1 → far fog 2 → candle 3 → Banshee + eye glow 4 → near fog 5.
  *
  * `update` copies HeroFrame values into uniforms only (no allocation). In task
- * 1.5 the Stage passes IDLE_FRAME; transforms (treadmill, sway, bob, turn) are
- * wired in task 2.
+ * 1.5 the Stage passes IDLE_FRAME; transforms (sway, bob, turn) are wired in
+ * task 2. Graves, ground, fence, gate and trees are static.
  */
 import {
   AdditiveBlending,
@@ -53,8 +53,8 @@ import {
   GLOW_VERTEX,
   GROUND_FRAGMENT,
   GROUND_VERTEX,
-  HERO_TOMBSTONE_FRAGMENT,
-  HERO_TOMBSTONE_VERTEX,
+  STONE_FRAGMENT,
+  STONE_VERTEX,
 } from "./shaders/props";
 import { RAYS_FRAGMENT, RAYS_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from "./shaders/sky";
 
@@ -81,23 +81,6 @@ function tombstoneGeometry(): BufferGeometry {
   const g = new ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: false, curveSegments: 6 });
   g.translate(0, 0, -0.07);
   return g;
-}
-
-/** Vertex colours for the graves: top and moon-side faces lifted (moon is behind, upper right). */
-function addStoneVertexColors(g: BufferGeometry, art: Art): void {
-  const normal = g.getAttribute("normal");
-  const colors = new Float32Array(normal.count * 3);
-  for (let i = 0; i < normal.count; i += 1) {
-    const ny = normal.getY(i);
-    const nx = normal.getX(i);
-    let f = 1;
-    if (ny > 0.3) f = art.graveTopLift;
-    else if (nx > 0.5) f = art.graveSideLift;
-    colors[i * 3] = f;
-    colors[i * 3 + 1] = f;
-    colors[i * 3 + 2] = f;
-  }
-  g.setAttribute("color", new BufferAttribute(colors, 3));
 }
 
 /** Bare tree from thin open cylinders; branches seeded per tree. */
@@ -156,6 +139,11 @@ function fenceGeometry(layout: Layout, art: Art): BufferGeometry[] {
   return parts;
 }
 
+/** Height of the gate post cap top (m); the candle sits on the right post. */
+function gateCapTop(art: Art): number {
+  return art.gate.height - 0.4 + 0.12;
+}
+
 function gateGeometry(layout: Layout, art: Art): BufferGeometry[] {
   const parts: BufferGeometry[] = [];
   const { x, z } = layout.gate;
@@ -168,6 +156,7 @@ function gateGeometry(layout: Layout, art: Art): BufferGeometry[] {
     const cap = new BoxGeometry(0.5, 0.12, 0.5);
     cap.translate(px, pillarH + 0.06, z);
     parts.push(cap);
+    if (px > x) continue; // the right post carries the candle instead of a finial
     const finial = new ConeGeometry(0.22, 0.28, 4);
     finial.rotateY(Math.PI / 4);
     finial.translate(px, pillarH + 0.26, z);
@@ -278,7 +267,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
         uZenith: { value: nightDeep.clone() },
         uHorizon: { value: fogColor.clone() },
         uCloudDark: { value: night.clone() },
-        uCloudLit: { value: night.clone().lerp(moonlight, 0.12) },
+        uCloudLit: { value: night.clone().lerp(moonlight, art.cloudMoonMix) },
         uMoonlight: { value: moonlight.clone() },
         uMoonDir: { value: moonDir },
         uMoonR: { value: art.moonRadiusDeg * DEG },
@@ -356,7 +345,6 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uLight: { value: night.clone().lerp(moonlight, art.groundMoonMix) },
     uFogColor: { value: fogColor.clone() },
     uFogDensity: { value: art.fogDensity },
-    uTreadmillZ: { value: 0 },
   };
   const groundMat = trackMat(
     new ShaderMaterial({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, uniforms: groundUniforms }),
@@ -367,19 +355,31 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   ground.position.set(0, 0, art.camera.z - art.groundSize / 2 + 10);
   scene.add(ground);
 
-  // ── Graves (0): one InstancedMesh ───────────────────────────────────────
+  // ── Stones (0): graves (one InstancedMesh) and the hero tombstone share the shading ─
   const stoneGeo = track(tombstoneGeometry());
-  const graveGeo = track(stoneGeo.clone());
-  addStoneVertexColors(graveGeo, art);
-  const graveMat = trackMat(
-    new MeshBasicMaterial({
-      color: nightDeep.clone().lerp(bone, art.graveBoneMix),
-      vertexColors: true,
-      dithering: true,
-    }),
-  );
-  patchHeightFog(graveMat);
-  const graves = new InstancedMesh(graveGeo, graveMat, Math.max(1, layout.graves.length));
+  const stoneMaterial = (boneMix: number): ShaderMaterial =>
+    trackMat(
+      new ShaderMaterial({
+        vertexShader: STONE_VERTEX,
+        fragmentShader: STONE_FRAGMENT,
+        uniforms: {
+          uStone: { value: night.clone().lerp(bone, boneMix) },
+          uMoonlight: { value: moonlight.clone() },
+          uFogColor: { value: fogColor.clone() },
+          uFogDensity: { value: art.fogDensity },
+          uBaseShade: { value: art.stoneBaseShade },
+          uTopShade: { value: art.stoneTopShade },
+          uContactH: { value: art.stoneContactHeight },
+          uContactDark: { value: art.stoneContactDark },
+          uEdgeHighlight: { value: art.stoneEdgeHighlight },
+          uGrain: { value: art.stoneGrain },
+          uDimX: { value: art.stoneDimScreenX },
+          uLeftDim: { value: art.stoneLeftDim },
+        },
+      }),
+    );
+  const graveMat = stoneMaterial(art.graveBoneMix);
+  const graves = new InstancedMesh(stoneGeo, graveMat, Math.max(1, layout.graves.length));
   graves.count = layout.graves.length;
   {
     const m = new Matrix4();
@@ -400,19 +400,8 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   graves.frustumCulled = false;
   scene.add(graves);
 
-  // ── Hero tombstone (0): bone, no flare yet ──────────────────────────────
-  const heroMat = trackMat(
-    new ShaderMaterial({
-      vertexShader: HERO_TOMBSTONE_VERTEX,
-      fragmentShader: HERO_TOMBSTONE_FRAGMENT,
-      uniforms: {
-        uBone: { value: bone.clone() },
-        uMoonDirW: { value: moonDir },
-        uFogColor: { value: fogColor.clone() },
-        uFogDensity: { value: art.fogDensity },
-      },
-    }),
-  );
+  // ── Hero tombstone (0): same shading, slightly brighter; no flare yet ──
+  const heroMat = stoneMaterial(art.heroStoneBoneMix);
   const heroTombstone = new Mesh(stoneGeo, heroMat);
   heroTombstone.position.set(layout.heroTombstone.x, -0.03, layout.heroTombstone.z);
   heroTombstone.scale.set(1.1, art.heroTombstoneHeight, 1.1);
@@ -448,12 +437,17 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
         uCoreColor: { value: moonlight.clone() },
         uIntensity: { value: art.candleStrength },
         uCore: { value: 1 },
-        uStretch: { value: new Vector2(1, 1) },
+        uStretch: { value: new Vector2(art.candle.stretch.x, art.candle.stretch.y) },
       },
     }),
   );
   const candle = new Mesh(glowGeo, candleMat);
-  const candlePos = new Vector3(layout.gate.x + art.candle.dx, art.candle.y, layout.gate.z + 0.35);
+  // On top of the gate's right post, a little in front of its centre.
+  const candlePos = new Vector3(
+    layout.gate.x + art.gate.width / 2,
+    gateCapTop(art) + art.candle.aboveCap,
+    layout.gate.z + 0.15,
+  );
   candle.position.copy(candlePos);
   candle.scale.setScalar(art.candle.size);
   candle.rotation.y = Math.atan2(art.camera.x - candlePos.x, art.camera.z - candlePos.z);
@@ -464,7 +458,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   const bansheeH = art.bansheeHeightFrac * 2 * tanHalf * art.bansheeDepth;
   const bansheeW = bansheeH * art.bansheeQuadAspect;
   const bansheeGeo = track(new PlaneGeometry(bansheeW, bansheeH));
-  bansheeGeo.translate(0, bansheeH / 2, 0);
+  bansheeGeo.translate(art.bansheeQuadCenterX * bansheeH, bansheeH / 2, 0);
   const moonDir2D = new Vector2(0.35, 0.94).normalize();
   const bansheeUniforms = {
     uFill: { value: nightDeep.clone() },
@@ -472,7 +466,9 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uSpectral: { value: spectral.clone() },
     uMoonDir2D: { value: moonDir2D },
     uQuadAspect: { value: art.bansheeQuadAspect },
-    uRimWidth: { value: art.rimWidth },
+    uQuadCenterX: { value: art.bansheeQuadCenterX },
+    uRimPx: { value: art.rimWidthPx },
+    uEdgePx: { value: art.edgeSoftPx },
     uRimStrength: { value: art.bansheeRimStrength },
     uWarpTop: { value: art.warpTop },
     uWarpHem: { value: art.warpHem },

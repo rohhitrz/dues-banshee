@@ -17,7 +17,7 @@ export interface Grave {
 }
 
 export interface Layout {
-  /** 20–30, treadmill field. */
+  /** 20–30, static. */
   graves: Grave[];
   trees: { x: number; z: number; height: number }[];
   fence: { x0: number; x1: number; z: number }[];
@@ -27,10 +27,6 @@ export interface Layout {
   path: { xMin: number; xMax: number };
 }
 
-/** Treadmill samples per wrap for the band check. */
-export const TREADMILL_SAMPLES = 32;
-/** Wrap length L of the treadmill field (m). */
-export const WRAP_LENGTH = ART.field.zNear - ART.field.zFar;
 /** The Banshee's screen band (screen x fractions), margin included. */
 export const BANSHEE_BAND = {
   min: ART.bansheeScreenX - ART.bansheeBandHalfWidth - ART.bansheeBandMargin,
@@ -62,12 +58,6 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** z of a treadmill object with start z0 at treadmill phase s in [0, 1): wraps by z mod L. */
-export function treadmillZ(z0: number, phase: number): number {
-  const m = (((z0 - ART.field.zFar + phase * WRAP_LENGTH) % WRAP_LENGTH) + WRAP_LENGTH) % WRAP_LENGTH;
-  return ART.field.zFar + m;
-}
-
 /** Screen x fraction (0 left, 1 right) of world point (x, z) for an aspect. */
 export function screenX(x: number, z: number, aspect: number): number {
   const depth = ART.camera.z - z;
@@ -91,13 +81,23 @@ export function hitsBandStatic(x: number, halfWidth: number, z: number): boolean
   return CHECK_ASPECTS.some((a) => inBansheeBand(x, halfWidth, z, a));
 }
 
-/** True when a treadmill track starting at z0 overlaps the band at any sample and aspect. */
-export function trackHitsBand(x: number, halfWidth: number, z0: number): boolean {
-  for (let k = 0; k < TREADMILL_SAMPLES; k += 1) {
-    const z = treadmillZ(z0, k / TREADMILL_SAMPLES);
-    if (hitsBandStatic(x, halfWidth, z)) return true;
-  }
-  return false;
+/**
+ * True when an object at (x, z), nearer the camera than the hero tombstone,
+ * overlaps its screen x range for any checked aspect (it would hide it).
+ */
+export function hidesHeroTombstone(
+  x: number,
+  halfWidth: number,
+  z: number,
+  hero: { x: number; z: number },
+): boolean {
+  if (z <= hero.z) return false;
+  const hw = ART.heroTombstoneHalfWidth;
+  return CHECK_ASPECTS.some(
+    (a) =>
+      screenX(x + halfWidth, z, a) >= screenX(hero.x - hw, hero.z, a) &&
+      screenX(x - halfWidth, z, a) <= screenX(hero.x + hw, hero.z, a),
+  );
 }
 
 /** World position of the Banshee's feet for a viewport aspect (screen x = ART.bansheeScreenX). */
@@ -109,18 +109,11 @@ export function bansheeAnchor(aspect: number): { x: number; y: number; z: number
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** xz distance with z measured around the treadmill wrap. */
-function wrappedDistance(ax: number, az: number, bx: number, bz: number): number {
-  const dz = Math.abs(az - bz) % WRAP_LENGTH;
-  const dzw = Math.min(dz, WRAP_LENGTH - dz);
-  return Math.hypot(ax - bx, dzw);
-}
-
 /** Seeded layout: same seed → same layout. */
 export function layoutGraveyard(seed: number): Layout {
   const rng = mulberry32(seed);
 
-  // Hero tombstone first: graves keep their tracks clear of it.
+  // Hero tombstone first: graves keep clear of it.
   const zone = ART.heroTombstoneZone;
   const hw = ART.heroTombstoneHalfWidth;
   let heroTombstone: { x: number; z: number } = { x: zone.xMin, z: zone.zMin };
@@ -133,7 +126,7 @@ export function layoutGraveyard(seed: number): Layout {
     }
   }
 
-  // Treadmill graves.
+  // Static graves.
   const { field } = ART;
   const target =
     ART.graveCount.min + Math.floor(rng() * (ART.graveCount.max - ART.graveCount.min + 1));
@@ -147,17 +140,16 @@ export function layoutGraveyard(seed: number): Layout {
     const yawRad = (rng() * 2 - 1) * 0.35;
     const g = ART.graveHalfWidth;
     if (inPath(x, g)) continue;
-    // The hero tombstone is static, so a track through its x would pass through it.
-    if (Math.abs(x - heroTombstone.x) < g + hw + 0.1) continue;
-    if (trackHitsBand(x, g, z)) continue;
-    if (graves.some((o) => wrappedDistance(o.x, o.z, x, z) < ART.graveMinSpacing)) continue;
+    if (Math.hypot(x - heroTombstone.x, z - heroTombstone.z) < ART.graveMinSpacing) continue;
+    if (hidesHeroTombstone(x, g, z, heroTombstone)) continue;
+    if (hitsBandStatic(x, g, z)) continue;
+    if (graves.some((o) => Math.hypot(o.x - x, o.z - z) < ART.graveMinSpacing)) continue;
     graves.push({ x, z, height, tiltRad, yawRad });
   }
 
-  // Bare trees, alternating zones; a tree in front of the Banshee must stay out of her band.
+  // Bare trees, alternating zones; no tree in the Banshee's band at any depth.
   const treeTarget =
     ART.treeCount.min + Math.floor(rng() * (ART.treeCount.max - ART.treeCount.min + 1));
-  const bansheeZ = ART.camera.z - ART.bansheeDepth;
   const trees: Layout["trees"] = [];
   for (let i = 0; i < treeTarget; i += 1) {
     let placed = false;
@@ -168,7 +160,8 @@ export function layoutGraveyard(seed: number): Layout {
         const x = lerp(tz.xMin, tz.xMax, rng());
         const z = lerp(tz.zMin, tz.zMax, rng());
         const height = lerp(ART.treeHeight.min, ART.treeHeight.max, rng());
-        if (z > bansheeZ - 1 && hitsBandStatic(x, ART.treeHalfWidth, z)) continue;
+        // In front of her it would cover her; behind her it would cut into the moon behind her head.
+        if (hitsBandStatic(x, ART.treeHalfWidth, z)) continue;
         if (trees.some((o) => Math.hypot(o.x - x, o.z - z) < ART.treeMinSpacing)) continue;
         trees.push({ x, z, height });
         placed = true;
