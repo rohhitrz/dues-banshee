@@ -63,7 +63,9 @@ export function patchHeightFog(material: Material): void {
 /**
  * Camera-facing fbm fog plane (3 octaves). Alpha ≤ uMaxAlpha, faded at the UV
  * edges, near the camera, and in from the ground (no seam where the plane
- * meets the ground).
+ * meets the ground). Output is premultiplied (the material sets
+ * premultipliedAlpha): the wail ring adds a soft spectral glow inside its band
+ * as light, up to uRingTintMax, while the plane's alpha stays ≤ uMaxAlpha.
  */
 export const FOG_PLANE_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -97,6 +99,7 @@ uniform float uRingWidth;
 uniform float uRingTintMax;
 uniform float uRingNoiseOffset;
 uniform float uRingDensityBoost;
+uniform float uRingGlowShare;
 uniform float uMinScreenX;
 varying vec2 vUv;
 varying vec3 vWorld;
@@ -123,10 +126,14 @@ void main() {
   float edge = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x))
              * smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
   float nearFade = smoothstep(uNearFade * 0.5, uNearFade, vViewDepth);
-  float a = uMaxAlpha * density * profile * edge * nearFade;
+  float shape = profile * edge * nearFade;
+  float a = uMaxAlpha * density * shape;
   a = clamp(a + dither255(gl_FragCoord.xy) * step(0.0005, a), 0.0, uMaxAlpha);
-  gl_FragColor = vec4(mix(uTint, uSpectral, ring * uRingTintMax), a);
-  #include <colorspace_fragment>
-  gl_FragColor.rgb += dither255(gl_FragCoord.xy + 17.0);
+  // Ring glow: soft spectral light in the band, shaped by the fog (never a flat fill).
+  // Split over the planes so overlapping bands stay within uRingTintMax overall.
+  float glow = ring * uRingTintMax * uRingGlowShare * shape * (0.45 + 0.55 * density);
+  vec3 base = linearToOutputTexel(vec4(mix(uTint, uSpectral, ring * uRingTintMax), 1.0)).rgb;
+  vec3 light = linearToOutputTexel(vec4(uSpectral * glow, 1.0)).rgb;
+  gl_FragColor = vec4(base * a + light + dither255(gl_FragCoord.xy + 17.0) * a, a);
 }
 `;

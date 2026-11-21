@@ -36,6 +36,8 @@ uniform float uWarpHem;
 uniform float uHemFrac;
 uniform float uEye;
 uniform vec2 uWarpOffset;
+// Signed hood-peak shift toward the Hero_Tombstone (figure units), from the lean.
+uniform float uHoodShift;
 varying vec2 vUv;
 ${COMMON_GLSL}
 ${NOISE_GLSL}
@@ -82,8 +84,9 @@ float tatter(vec2 p, float sx, float sy, float len, float bend, float w0, float 
 
 float figure(vec2 p) {
   // Hood: slim shell plus a pointed peak tilted slightly forward (screen left).
-  float hood = sdEllipse(p - vec2(0.0, 0.83), vec2(0.085, 0.112));
-  hood = smoothUnion(hood, sdTaper(p, vec2(0.0, 0.86), vec2(-0.028, 0.99), 0.07, 0.004), 0.03);
+  // The lean shifts the peak toward the Hero_Tombstone; the shell follows a little.
+  float hood = sdEllipse(p - vec2(0.3 * uHoodShift, 0.83), vec2(0.085, 0.112));
+  hood = smoothUnion(hood, sdTaper(p, vec2(0.4 * uHoodShift, 0.86), vec2(-0.028 + uHoodShift, 0.99), 0.07, 0.004), 0.03);
   // Narrow sloped shoulders and arms.
   float sh = min(
     sdTaper(p, vec2(0.0, 0.775), vec2(-0.092, 0.70), 0.05, 0.03),

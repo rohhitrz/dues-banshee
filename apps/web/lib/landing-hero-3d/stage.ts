@@ -5,7 +5,9 @@
  * first client chunk.
  *
  * Every frame passes `heroTimeline(frozenPhase ?? loopPhase(t))` into one
- * preallocated HeroFrame, so the loop does not allocate.
+ * preallocated HeroFrame, so the loop does not allocate. The frozen path is
+ * the live path with u fixed: the loop keeps running and re-renders every
+ * frame, including right after compile and after every resize.
  */
 import { Color, SRGBColorSpace, WebGLRenderer } from "three";
 import { ART, PALETTE } from "./art";
@@ -85,9 +87,7 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
         recordFrameTime(dtMs);
       }
       lastTime = now;
-      heroTimeline(frozenPhase ?? loopPhase(t), frame);
-      graveyard.update(frame);
-      renderer.render(graveyard.scene, graveyard.camera);
+      renderFrame();
     } catch {
       stopLoop();
       dispose();
@@ -95,6 +95,18 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     }
   };
 
+  /**
+   * The one render path, live and frozen alike: timeline at u (frozen or from
+   * the clock) → scene update → render. Called by every tick, after compile
+   * and after every resize (setSize clears the drawing buffer).
+   */
+  const renderFrame = (): void => {
+    if (!renderer || !graveyard) return;
+    heroTimeline(frozenPhase ?? loopPhase(t), frame);
+    graveyard.update(frame);
+    renderer.render(graveyard.scene, graveyard.camera);
+  };
+  let compiled = false;
   const syncLoop = (): void => {
     if (disposed || !renderer) return;
     const shouldRun = intersecting && document.visibilityState === "visible";
@@ -114,6 +126,8 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     graveyard.camera.aspect = aspect;
     graveyard.camera.updateProjectionMatrix();
     graveyard.resize(aspect);
+    // Redraw at once so the cleared buffer never shows, frozen or live.
+    if (compiled && !disposed) renderFrame();
   };
 
   const onVisibilityChange = (): void => syncLoop();
@@ -167,10 +181,12 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     // A cleanup or a lost context during compile wins over the first frame.
     if (disposed || !renderer || !graveyard) return { dispose };
 
-    // First frame at the start phase (t = 0, or the frozen phase).
-    heroTimeline(frozenPhase ?? loopPhase(t), frame);
-    graveyard.update(frame);
-    renderer.render(graveyard.scene, graveyard.camera);
+    compiled = true;
+    // Re-measure: the box can change while compiling. Then the first frame at
+    // the start phase (t = 0, or the frozen phase), through the same path.
+    const compiledBox = canvas.getBoundingClientRect();
+    resize(compiledBox.width, compiledBox.height);
+    renderFrame();
 
     if (process.env.NODE_ENV !== "production") {
       const { calls, triangles } = renderer.info.render;

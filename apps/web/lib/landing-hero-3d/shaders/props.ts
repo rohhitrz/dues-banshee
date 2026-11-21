@@ -22,15 +22,31 @@ void main() {
 }
 `;
 
-export const GROUND_VERTEX = WORLD_VERTEX;
+/** WORLD_VERTEX plus the clip position, divided per fragment for the screen-x fade. */
+export const GROUND_VERTEX = WORLD_VERTEX.replace("varying float vLocalY;", "varying float vLocalY;\nvarying vec4 vClip;").replace(
+  "gl_Position = projectionMatrix * mv;",
+  "gl_Position = projectionMatrix * mv;\n  vClip = gl_Position;",
+);
 
-/** Dark ground with low-contrast fbm patches (static). */
+/**
+ * Dark ground with low-contrast fbm patches (static), plus the wail ring as a
+ * soft spectral band sweeping across it (after the fog, so it reads through
+ * it), faded out left of uMinScreenX (text column).
+ */
 export const GROUND_FRAGMENT = /* glsl */ `
 uniform vec3 uDark;
 uniform vec3 uLight;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
+uniform vec3 uSpectral;
+uniform vec2 uRingCenter;
+uniform float uRingRadius;
+uniform float uRingStrength;
+uniform float uRingWidth;
+uniform float uRingTintMax;
+uniform float uMinScreenX;
 varying vec3 vWorld;
+varying vec4 vClip;
 varying vec3 vNormalW;
 varying float vViewDepth;
 varying float vLocalY;
@@ -42,6 +58,11 @@ void main() {
   float n = fbm(p * 0.35, 3) * 0.8 + vnoise(p * 2.1) * 0.2;
   vec3 col = mix(uDark, uLight, n);
   col = mix(col, uFogColor, heightFogFactor(vViewDepth, vWorld.y, uFogDensity));
+  // exp(-pow((dist - r) / w, 2)), squared by hand (pow() is undefined for a negative base).
+  float rd = (length(vWorld.xz - uRingCenter) - uRingRadius) / uRingWidth;
+  float sx = vClip.x / max(vClip.w, 1e-5) * 0.5 + 0.5;
+  float ring = uRingStrength * exp(-rd * rd) * smoothstep(uMinScreenX - 0.05, uMinScreenX + 0.05, sx);
+  col = mix(col, uSpectral, ring * uRingTintMax);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.rgb += dither255(gl_FragCoord.xy);
@@ -95,6 +116,8 @@ uniform float uDimX;
 uniform float uLeftDim;
 uniform vec3 uEmissive;
 uniform float uEmissiveStrength;
+// Share of the height fog removed (hero tombstone while it resurrects; 0 on the graves).
+uniform float uFogCut;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying vec3 vLocal;
@@ -126,7 +149,7 @@ void main() {
   float glow = (0.25 + 0.55 * smoothstep(0.1, 1.0, y) + 0.6 * edge) * (0.85 + 0.15 * grain);
   col += uEmissive * uEmissiveStrength * glow * right;
 
-  col = mix(col, uFogColor, heightFogFactor(vViewDepth, vWorld.y, uFogDensity));
+  col = mix(col, uFogColor, heightFogFactor(vViewDepth, vWorld.y, uFogDensity) * (1.0 - uFogCut));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.rgb += dither255(gl_FragCoord.xy);
@@ -148,14 +171,16 @@ uniform vec3 uCoreColor;
 uniform float uIntensity;
 uniform float uCore;
 uniform vec2 uStretch;
+// Gaussian falloff (12 for the candle; higher keeps big, bright sprites from showing a rim).
+uniform float uFalloff;
 varying vec2 vUv;
 ${COMMON_GLSL}
 void main() {
   vec2 q = (vUv - 0.5) * uStretch;
   float r2 = dot(q, q);
-  float glow = exp(-r2 * 12.0);
+  float glow = exp(-r2 * uFalloff);
   float core = exp(-r2 * 140.0) * uCore;
-  float edge = 1.0 - smoothstep(0.2, 0.25, r2); // zero before the quad edge
+  float edge = 1.0 - smoothstep(0.12, 0.25, r2); // zero before the quad edge, no visible rim
   vec3 col = (uColor * glow + uCoreColor * core) * uIntensity * edge;
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>

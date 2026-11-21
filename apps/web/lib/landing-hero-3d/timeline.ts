@@ -17,8 +17,8 @@
  *   flare      0.55–0.58 up, 0.6725–0.70 down
  *   turn, eye  0.58–0.60 up, 0.70–0.75 down
  *   ring       0.60–0.6725 radius 0 → max, strength fades in then out
- *   resurrect  0.6725–0.70 up, held, 0.75–0.95 down
- *   rise       0.6725–0.70 up (easeOutBack to ART.riseUnits), held, 0.75–0.95 down
+ *   resurrect  0.6725–0.70 up, held full 0.70–0.85, 0.85–0.95 down
+ *   rise       0.6725–0.70 up (easeOutBack to ART.riseUnits), held 0.70–0.85, 0.85–0.95 down
  */
 import { ART } from "./art";
 
@@ -42,7 +42,7 @@ export interface HeroFrame {
   driftAngle: number;
   /** 0..1 ember flare on the Hero_Tombstone. */
   flare: number;
-  /** 0..1, × ART.bansheeTurnDeg. */
+  /** 0..1 lean toward the Hero_Tombstone, × ART.bansheeLeanDeg (roll) and ART.bansheeHoodShift. */
   turn: number;
   /** ART.eyeIdle .. ART.eyePeak. */
   eye: number;
@@ -64,7 +64,8 @@ export const SCHEDULE = {
   flareDown: [0.6725, 0.7],
   resurrectUp: [0.6725, 0.7],
   turnDown: [0.7, 0.75],
-  settle: [0.75, 0.95],
+  /** Resurrected and risen state held from resurrectUp's end to settle's start. */
+  settle: [0.85, 0.95],
 } as const;
 
 const TAU = Math.PI * 2;

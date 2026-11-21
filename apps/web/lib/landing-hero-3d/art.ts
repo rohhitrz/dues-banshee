@@ -92,17 +92,27 @@ export const ART = {
   /** Hover bob: ±0.03 m, 7 whole cycles per 40 s loop (≈ 5.71 s period, no seam). */
   bobAmplitude: 0.03,
   bobCyclesPerLoop: 7,
-  /** Turn toward the hero tombstone during the signature moment (degrees). */
-  bansheeTurnDeg: 20,
+  /**
+   * Lean toward the hero tombstone during the signature moment (checkpoint 2,
+   * replaces the yaw turn): roll of the quad about the view axis (degrees, at
+   * turn = 1, pivot at her base) and the hood-peak shift toward the tombstone
+   * (figure units, height 1).
+   */
+  bansheeLeanDeg: 6,
+  bansheeHoodShift: 0.035,
 
   // ── Signature moment ────────────────────────────────────────────────────
   /** Wail ring max radius and Gaussian width (m, world xz from the Banshee anchor). */
   ringMaxRadius: 14,
-  ringWidth: 1.2,
-  /** Max mix toward spectral in the fog, so fills never turn saturated green. */
+  ringWidth: 1.6,
+  /**
+   * Max effective tint toward spectral of the ring (fog glow and ground), so
+   * fills never turn saturated green. The fog planes add it as light inside
+   * the band while their alpha stays ≤ fogLayerMaxAlpha.
+   */
   ringTintMax: 0.35,
   /** Hero tombstone rise (m), easeOutBack. */
-  riseUnits: 0.5,
+  riseUnits: 0.7,
   /** easeOutBack overshoot constant. */
   riseOvershoot: 1.70158,
   /** Candle glow bow distance at full ring strength (m). */
@@ -113,9 +123,26 @@ export const ART = {
   /** Fog planes: noise-domain offset (noise units) and density boost at full ring strength. */
   ringFogNoiseOffset: 0.8,
   ringFogDensityBoost: 0.35,
+  /** Share of ringTintMax each fog plane adds as glow (bands from several planes can overlap). */
+  ringFogGlowShare: 0.3,
+  /** Share of ringTintMax mixed into the ground under the ring. */
+  ringGroundShare: 0.6,
   /** Hero tombstone emissive strength: ember at full flare, spectral at full resurrection (restrained). */
   heroFlareStrength: 1.1,
-  heroSpectralStrength: 0.3,
+  heroSpectralStrength: 1.4,
+  /** Share of the height fog removed from the hero tombstone at full resurrection. */
+  heroResurrectFogCut: 0.85,
+  /** Green glow sprite behind the resurrected tombstone: size (m), intensity at full resurrection, offset behind it (m). */
+  heroGlowSize: 2.3,
+  heroGlowStrength: 0.4,
+  /** Gaussian falloff of the candle, eye and resurrection glow sprites. */
+  candleGlowFalloff: 12,
+  eyeGlowFalloff: 16,
+  heroGlowFalloff: 20,
+  heroGlowBehind: 0.25,
+  /** Eye glow at peak: sprite scale and extra intensity gain (× at eye = eyePeak). */
+  eyeGlowPeakScale: 2.5,
+  eyeGlowPeakGain: 2.2,
 
   // ── Graveyard layout (world xz, metres) ─────────────────────────────────
   /** Tombstone count range (Requirement 5.5: 20–30). */
@@ -154,19 +181,23 @@ export const ART = {
   candle: { aboveCap: 0.1, size: 0.32, stretch: { x: 1.15, y: 0.85 } },
 
   // ── Motes ───────────────────────────────────────────────────────────────
-  /** Hem motes (Requirement 5.9: 1,500–2,500), 1–3 px. */
-  moteCount: 2000,
+  /** Hem motes (Requirement 5.9: 1,500–2,500), 1–3 px. Checkpoint 2: fewer, softer. */
+  moteCount: 1500,
   /** Ember and spectral motes for the signature moment. */
   eventMoteCount: 160,
   moteSizePx: { min: 1, max: 3 },
+  /** Hem motes draw at the larger end of the range so the soft falloff reads round, not as glitter. */
+  hemMoteSizePx: { min: 1.6, max: 3 },
+  /** Hem motes spawn in this band of the figure height (inside the dissolving hem, above the gate). */
+  hemMoteSpawnY: { min: 0.26, max: 0.4 },
   /** Whole-number mote cycles per loop (phase = fract(seed + k·u)). */
   moteCyclesPerLoop: 3,
   /** Per-point extra whole cycles: k = cycles + floor(rand · jitter), so speeds vary. */
   moteCycleJitter: 3,
   /** Hem motes: max alpha (faint), rise over one life (figure heights), outward drift, depth spread (m). */
-  moteAlpha: 0.35,
-  moteRise: { min: 0.08, max: 0.25 },
-  moteSpread: 0.06,
+  moteAlpha: 0.16,
+  moteRise: { min: 0.04, max: 0.12 },
+  moteSpread: 0.08,
   moteDepthSpread: 0.3,
   /** Hem mote tint: share of spectral mixed into moonlight at most. */
   moteSpectralMax: 0.6,

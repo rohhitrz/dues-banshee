@@ -45,12 +45,13 @@ float screenFade(vec4 clip) {
 /**
  * Hem motes, in the Banshee's local frame (child of her quad, so they follow
  * her anchor, hover bob and yaw). Figure units: height 1 = uHeight metres,
- * x = 0 on her centre line. They spawn along the dissolving hem (the robe
- * curve of shaders/banshee.ts) and drift up and outward.
+ * x = 0 on her centre line. They spawn inside the dissolving hem band
+ * (uSpawnY, above the gate; the robe curve of shaders/banshee.ts) and drift
+ * slowly up and outward, never down.
  */
 export const HEM_MOTES_VERTEX = /* glsl */ `
 uniform float uHeight;
-uniform float uHemFrac;
+uniform vec2 uSpawnY;
 uniform vec2 uRise;
 uniform float uSpread;
 uniform float uDepthSpread;
@@ -60,7 +61,7 @@ void main() {
   float ph = lifePhase();
 
   // Spawn on the hem: same centre-line curve and half-width as the robe SDF.
-  float y0 = mix(0.02, uHemFrac * 0.9, aRand.x);
+  float y0 = mix(uSpawnY.x, uSpawnY.y, aRand.x);
   float t = clamp((0.74 - y0) / 0.74, 0.0, 1.0);
   float cx = -0.24 * t * t;
   float hw = 0.06 + 0.13 * pow(smoothstep(0.28, 1.0, t), 1.4);
@@ -69,7 +70,7 @@ void main() {
 
   // Drift: up, outward from the centre line, with a slow sideways sway.
   float lift = mix(uRise.x, uRise.y, fract(aSeed * 7.31 + aRand.z));
-  float x = x0 + side * uSpread * ph + 0.015 * sin(6.2831853 * (2.0 * ph + aSeed));
+  float x = x0 + side * uSpread * ph + 0.008 * sin(6.2831853 * (ph + aSeed));
   float y = y0 + lift * ph;
   float z = (aRand.z - 0.5) * uDepthSpread;
 
@@ -125,7 +126,7 @@ void main() {
 `;
 
 /**
- * Soft round point, additive. vTint mixes uColorA → uColorB. The radial
+ * Soft round point (Gaussian falloff), additive. vTint mixes uColorA → uColorB. The radial
  * gradient ends with the 1/255 dither (Requirement 5.12).
  */
 export const MOTES_FRAGMENT = /* glsl */ `
@@ -137,7 +138,8 @@ varying float vTint;
 ${COMMON_GLSL}
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha;
+  // Round soft falloff (Gaussian), zero before the point edge.
+  float a = exp(-d * d * 14.0) * (1.0 - smoothstep(0.42, 0.5, d)) * vAlpha;
   if (a <= 0.0) discard;
   vec3 col = mix(uColorA, uColorB, vTint * uTintMax);
   gl_FragColor = vec4(col, a);

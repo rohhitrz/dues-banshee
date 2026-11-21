@@ -14,9 +14,10 @@
  * `update` copies HeroFrame values into uniforms and transforms (no
  * allocation): camera sway, circular cloud/fog noise drift and the Banshee
  * hover bob (task 2.2), and the signature moment (task 2.4): hero tombstone
- * flare → resurrection and rise, the Banshee's 20° turn and eye ramp, and the
- * wail ring in the fog, the candle glow and the event motes. Graves, ground,
- * fence, gate and trees are static.
+ * flare → resurrection (full spectral, fog cut, green glow sprite) and rise,
+ * the Banshee's lean toward it and the eye surge (slits + glow sprite scale
+ * and gain), and the wail ring in the fog, across the ground, in the candle
+ * glow and the event motes. Graves, ground, fence, gate and trees are static.
  */
 import {
   AdditiveBlending,
@@ -329,6 +330,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uRingTintMax: { value: art.ringTintMax as number },
     uRingNoiseOffset: { value: art.ringFogNoiseOffset as number },
     uRingDensityBoost: { value: art.ringFogDensityBoost as number },
+    uRingGlowShare: { value: art.ringFogGlowShare as number },
     uMinScreenX: { value: art.brightMinScreenX as number },
   };
   const addFogPlane = (depth: number, order: number, index: number): void => {
@@ -350,6 +352,8 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
         vertexShader: FOG_PLANE_VERTEX,
         fragmentShader: FOG_PLANE_FRAGMENT,
         transparent: true,
+        // The fragment shader writes premultiplied colour (ring glow as light).
+        premultipliedAlpha: true,
         depthWrite: false,
         uniforms,
       }),
@@ -369,6 +373,14 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uLight: { value: night.clone().lerp(moonlight, art.groundMoonMix) },
     uFogColor: { value: fogColor.clone() },
     uFogDensity: { value: art.fogDensity },
+    // Wail ring across the ground: the same {value} objects as the fog planes.
+    uSpectral: fogRing.uSpectral,
+    uRingCenter: fogRing.uRingCenter,
+    uRingRadius: fogRing.uRingRadius,
+    uRingStrength: fogRing.uRingStrength,
+    uRingWidth: fogRing.uRingWidth,
+    uRingTintMax: { value: art.ringTintMax * art.ringGroundShare },
+    uMinScreenX: fogRing.uMinScreenX,
   };
   const groundMat = trackMat(
     new ShaderMaterial({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, uniforms: groundUniforms }),
@@ -401,6 +413,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
           uLeftDim: { value: art.stoneLeftDim },
           uEmissive: { value: ember.clone() },
           uEmissiveStrength: { value: 0 },
+          uFogCut: { value: 0 },
         },
       }),
     );
@@ -431,6 +444,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   const heroMat = stoneMaterial(art.heroStoneBoneMix);
   const heroEmissive = heroMat.uniforms.uEmissive as { value: Color };
   const heroEmissiveStrength = heroMat.uniforms.uEmissiveStrength as { value: number };
+  const heroFogCut = heroMat.uniforms.uFogCut as { value: number };
   const heroTombstone = new Mesh(stoneGeo, heroMat);
   const heroBaseY = -0.03;
   heroTombstone.position.set(layout.heroTombstone.x, heroBaseY, layout.heroTombstone.z);
@@ -468,6 +482,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
         uIntensity: { value: art.candleStrength },
         uCore: { value: 1 },
         uStretch: { value: new Vector2(art.candle.stretch.x, art.candle.stretch.y) },
+        uFalloff: { value: art.candleGlowFalloff as number },
       },
     }),
   );
@@ -483,6 +498,42 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   candle.rotation.y = Math.atan2(art.camera.x - candlePos.x, art.camera.z - candlePos.z);
   candle.renderOrder = 3;
   scene.add(candle);
+
+  // ── Resurrection glow (3): soft spectral sprite just behind the hero tombstone ─
+  const heroGlowUniforms = {
+    uColor: { value: spectral.clone() },
+    uCoreColor: { value: spectral.clone() },
+    uIntensity: { value: 0 },
+    uCore: { value: 0 },
+    uStretch: { value: new Vector2(1, 0.9) },
+    uFalloff: { value: art.heroGlowFalloff as number },
+  };
+  const heroGlow = new Mesh(
+    glowGeo,
+    trackMat(
+      new ShaderMaterial({
+        vertexShader: GLOW_VERTEX,
+        fragmentShader: GLOW_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: heroGlowUniforms,
+      }),
+    ),
+  );
+  // Behind the stone along the camera ray, centred on its face.
+  const heroGlowYaw = heroTombstone.rotation.y;
+  const heroGlowBaseY = heroBaseY + art.heroTombstoneHeight * 0.6;
+  const heroGlowX = layout.heroTombstone.x - Math.sin(heroGlowYaw) * art.heroGlowBehind;
+  const heroGlowZ = layout.heroTombstone.z - Math.cos(heroGlowYaw) * art.heroGlowBehind;
+  heroGlow.position.set(heroGlowX, heroGlowBaseY, heroGlowZ);
+  heroGlow.rotation.y = heroGlowYaw;
+  heroGlow.scale.setScalar(art.heroGlowSize);
+  heroGlow.renderOrder = 3;
+  heroGlow.frustumCulled = false;
+  // Same program as the candle; visible at build for compileAsync, hidden while idle by update().
+  heroGlow.visible = true;
+  scene.add(heroGlow);
 
   // ── Banshee (4) and eye glow (4) ────────────────────────────────────────
   const bansheeH = art.bansheeHeightFrac * 2 * tanHalf * art.bansheeDepth;
@@ -505,6 +556,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uHemFrac: { value: art.hemDissolveFrac },
     uEye: { value: art.eyeIdle as number },
     uWarpOffset: { value: new Vector2(0, 0) },
+    uHoodShift: { value: 0 },
   };
   const bansheeMat = trackMat(
     new ShaderMaterial({
@@ -526,6 +578,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     uIntensity: { value: (art.eyeIdle * art.eyeGlowStrength) as number },
     uCore: { value: 0 },
     uStretch: { value: new Vector2(1, 1) },
+    uFalloff: { value: art.eyeGlowFalloff as number },
   };
   const eyeMat = trackMat(
     new ShaderMaterial({
@@ -539,6 +592,7 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   );
   const eyeGlow = new Mesh(glowGeo, eyeMat);
   eyeGlow.scale.set(art.eyeGlowSize.w, art.eyeGlowSize.h, 1);
+  // Eye glow centred on the slits (figure x 0 is at quad-local x 0).
   eyeGlow.position.set(0, bansheeH * 0.808, 0.02);
   eyeGlow.renderOrder = 4;
   eyeGlow.frustumCulled = false;
@@ -574,8 +628,9 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
 
   const hemMoteUniforms = {
     ...moteCommonUniforms(art.moteCyclesPerLoop, art.moteCycleJitter),
+    uSizePx: { value: new Vector2(art.hemMoteSizePx.min, art.hemMoteSizePx.max) },
     uHeight: { value: bansheeH },
-    uHemFrac: { value: art.hemDissolveFrac },
+    uSpawnY: { value: new Vector2(art.hemMoteSpawnY.min, art.hemMoteSpawnY.max) },
     uRise: { value: new Vector2(art.moteRise.min, art.moteRise.max) },
     uSpread: { value: art.moteSpread },
     uDepthSpread: { value: art.moteDepthSpread },
@@ -647,17 +702,24 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   // resize mid-loop keeps her at the current bob offset.
   let bansheeBaseY = 0;
   let lastBob = 0;
-  // Camera-facing rest yaw, and the signed turn toward the hero tombstone
-  // (radians at turn = 1); lastTurn keeps a mid-loop resize on the current yaw.
+  // Camera-facing rest yaw (yaw-only billboard), and the lean toward the hero
+  // tombstone: leanDir is -1 when the tombstone is left of her on screen,
+  // +1 when right. lastTurn keeps a mid-loop resize on the current lean.
   let bansheeRestYaw = 0;
-  let bansheeTurnRad = 0;
+  let leanDir = -1;
   let lastTurn = 0;
+  const screenB = new Vector3();
+  const applyLean = (turn: number): void => {
+    // Roll about the quad's own normal (≈ the view axis), pivot at her base:
+    // positive z rotation tips the top to screen left.
+    banshee.rotation.set(0, bansheeRestYaw, -leanDir * art.bansheeLeanDeg * DEG * turn);
+    bansheeUniforms.uHoodShift.value = leanDir * art.bansheeHoodShift * turn;
+  };
   // Candle: rest position and the unit xz direction away from the Banshee
   // (the ring bows the glow outward along it); distance for the ring.
   const candleOut = new Vector2(1, 0);
   let candleDist = 0;
   const candleIntensity = candleMat.uniforms.uIntensity as { value: number };
-  const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
   const resize = (aspect: number): void => {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
@@ -668,9 +730,10 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     banshee.position.set(anchor.x, anchor.y + lastBob, anchor.z);
     // Yaw from the camera's rest position, so the sway never skews her facing.
     bansheeRestYaw = Math.atan2(art.camera.x - anchor.x, art.camera.z - anchor.z);
-    const toTomb = Math.atan2(layout.heroTombstone.x - anchor.x, layout.heroTombstone.z - anchor.z);
-    bansheeTurnRad = Math.sign(wrapAngle(toTomb - bansheeRestYaw)) * art.bansheeTurnDeg * DEG;
-    banshee.rotation.set(0, bansheeRestYaw + bansheeTurnRad * lastTurn, 0);
+    screenA.set(anchor.x, anchor.y, anchor.z).project(camera);
+    screenB.set(layout.heroTombstone.x, art.heroTombstoneHeight, layout.heroTombstone.z).project(camera);
+    leanDir = screenB.x < screenA.x ? -1 : 1;
+    applyLean(lastTurn);
     rise.position.set(anchor.x, 0, anchor.z);
     eventMoteUniforms.uRingCenter.value.set(anchor.x, anchor.z);
     fogRing.uRingCenter.value.set(anchor.x, anchor.z);
@@ -707,15 +770,19 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     banshee.position.y = bansheeBaseY + frame.bob;
 
     // ── Signature moment: uniforms and transforms only (Requirement 6.6) ──
-    // Banshee turns toward the hero tombstone (yaw-only, on top of the camera-facing rest yaw).
+    // Banshee leans toward the hero tombstone (roll + hood-peak shift) on top of her rest yaw.
     lastTurn = frame.turn;
-    banshee.rotation.y = bansheeRestYaw + bansheeTurnRad * frame.turn;
+    applyLean(frame.turn);
 
-    // Hero tombstone: ember flare, then ember → spectral (restrained) and the rise.
+    // Hero tombstone: ember flare, then ember → full spectral, out of the fog, and the rise.
     heroEmissive.value.copy(ember).lerp(spectral, frame.resurrect);
     heroEmissiveStrength.value =
       art.heroFlareStrength * frame.flare * (1 - frame.resurrect) + art.heroSpectralStrength * frame.resurrect;
+    heroFogCut.value = art.heroResurrectFogCut * frame.resurrect;
     heroTombstone.position.y = heroBaseY + frame.rise;
+    heroGlow.position.y = heroGlowBaseY + frame.rise;
+    heroGlowUniforms.uIntensity.value = art.heroGlowStrength * frame.resurrect;
+    heroGlow.visible = frame.resurrect > 0;
 
     // Wail ring through the fog planes (shared uniforms).
     fogRing.uRingRadius.value = frame.ringRadius;
@@ -729,8 +796,12 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     candle.scale.setScalar(art.candle.size * (1 + art.candleRingScale * candleRing));
     candleIntensity.value = art.candleStrength * (1 + art.candleRingIntensity * candleRing);
 
+    // Eye surge: slits from `eye`; the glow sprite also scales (×eyeGlowPeakScale) and gains at the peak.
     bansheeUniforms.uEye.value = frame.eye;
-    eyeUniforms.uIntensity.value = frame.eye * art.eyeGlowStrength;
+    const surge = (frame.eye - art.eyeIdle) / (art.eyePeak - art.eyeIdle);
+    const eyeScale = 1 + (art.eyeGlowPeakScale - 1) * surge;
+    eyeGlow.scale.set(art.eyeGlowSize.w * eyeScale, art.eyeGlowSize.h * eyeScale, 1);
+    eyeUniforms.uIntensity.value = frame.eye * art.eyeGlowStrength * (1 + (art.eyeGlowPeakGain - 1) * surge);
 
     // Motes: phase from u only; event motes follow the tombstone's rise.
     hemMoteUniforms.uPhase.value = frame.u;
