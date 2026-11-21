@@ -99,7 +99,7 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 #### Acceptance Criteria
 
 1. THE Scene_File SHALL compute every animated value as a pure function of the Loop_Phase.
-2. THE camera SHALL stay nearly still with slow sway only, and THE world SHALL drift toward the camera on a treadmill, with tombstones wrapping by `z mod L` inside the far fog.
+2. THE camera SHALL stay nearly still with slow sway only, and THE graves, ground, fence, gate and trees SHALL be static; motion SHALL come only from the camera sway, cloud and fog drift, the motes, the Banshee hover bob and the Signature_Moment.
 3. THE sky SHALL be a back-side sphere ShaderMaterial with a night gradient, fbm clouds of at most 4 octaves, a large moon disc with a halo sprite in the upper right, and 3–4 faint additive moon-ray quads with streaky noise and edge fades; THE sky SHALL draw first with `depthWrite: false`.
 4. THE fog SHALL combine built-in exp2 fog patched with `onBeforeCompile` into height fog (thicker near the ground) and 5 camera-facing fbm fog planes at different depths, each with alpha at most 0.12 and faded at its UV edges and near the camera, so that no plane edge is visible.
 5. THE ground SHALL hold 20–30 low-poly tombstones in one InstancedMesh with seeded height and tilt, a few bare-tree and iron-fence silhouettes, and a cemetery gate with a warm candle glow sprite, using custom or Basic materials only, no scene lights and no shadows.

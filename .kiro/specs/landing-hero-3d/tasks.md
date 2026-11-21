@@ -36,13 +36,13 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - In dev only, log `renderer.info.render.calls` and `renderer.info.render.triangles` once after the first frame.
     - _Requirements: 1.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
   - [x] 1.5 Implement Placement and the static scene
-    - `placement.ts`: `layoutGraveyard(seed)` (mulberry32, rejection sampling against the path strip and the Banshee screen band for aspects 1.2–2.6 over 32 treadmill samples) and `bansheeAnchor(aspect)`, as in design.md. It stays three-free.
+    - `placement.ts`: `layoutGraveyard(seed)` (mulberry32, rejection sampling against the path strip and the Banshee screen band for aspects 1.2–2.6) and `bansheeAnchor(aspect)`, as in design.md. It stays three-free.
     - `shaders/common.ts` (hash, 1/255 dither), `shaders/noise.ts` (new value-noise fbm, nothing copied from meridian), `shaders/sky.ts`, `shaders/fog.ts`, `shaders/banshee.ts`.
     - `graveyard-scene.ts`: `buildGraveyardScene(layout, ART)` with `update`, `resize` and `dispose`. Build the sky (back-side sphere, gradient, 4-octave clouds, moon disc and halo upper right, `renderOrder -1`, `depthTest`/`depthWrite` false), the 4 merged moon-ray quads (screen x ≥ 0.5), 3 far and 2 near fog planes (alpha ≤ 0.12, UV-edge and near-camera fade), the ground and graves (InstancedMesh) with `patchHeightFog`, the trees, fence and gate silhouettes, the candle glow sprite, the Hero_Tombstone (bone, no flare yet), the Banshee SDF quad (hood, head, shoulders, train, hem dissolve, moonlight rim, void hood, two spectral eye slits at idle 0.4) and the eye glow sprite. Set render orders as in design.md. Use no lights and no shadows.
     - Keep every bright element (moon, rays, rim, eyes, Hero_Tombstone, candle glow) at screen x ≥ 0.5.
     - The scene contains nothing from the Avoid list in Requirement 4.3.
     - _Requirements: 4.1, 4.2, 4.3, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.10, 5.11, 5.12, 5.13, 8.2, 8.3, 8.4, 8.5_
-  - [-] 1.6 Verify and commit
+  - [x] 1.6 Verify and commit
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green, with no edits to existing tests.
     - Check by hand with `pnpm --filter web dev`: `/landing` at 375 px shows the Lite_Hero unchanged. With OS reduced motion on there is no canvas. At ≥ 768 px the hero is full-bleed and vertically centred, and the text does not move when the canvas fades in.
     - Commit (for example `feat(web): add landing hero 3D runtime and static graveyard`).
@@ -55,12 +55,12 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
 
 - [ ] 2. Motion, motes and the signature moment
   - [ ] 2.1 Implement `heroTimeline(u)` in `apps/web/lib/landing-hero-3d/timeline.ts`
-    - Replace the stub with the full `HeroFrame` and the schedule table of design.md. Every periodic value uses whole cycles per loop (bob `sin(2π·7u)`, sway, `driftAngle = 2πu`, `treadmill = u`). Flare, turn, eye, ring, resurrect and rise follow the u ranges of the table. Every channel is at idle outside `[0.55, 0.95]`.
+    - Replace the stub with the full `HeroFrame` and the schedule table of design.md. Every periodic value uses whole cycles per loop (bob `sin(2π·7u)`, sway, `driftAngle = 2πu`). There is no treadmill channel. Flare, turn, eye, ring, resurrect and rise follow the u ranges of the table. Every channel is at idle outside `[0.55, 0.95]`.
     - It stays three-free.
     - _Requirements: 5.1, 5.8, 6.1, 6.2, 6.3, 6.4, 6.5_
   - [ ] 2.2 Wire the idle motion into the Stage and scene
     - The Stage passes `heroTimeline(u)` every frame, with `u = frozenPhase ?? loopPhase(t)`.
-    - `scene.update` applies the camera sway, the treadmill (grave instance z wraps by `z mod L` inside the far fog, ground offset), the cloud and fog drift by `driftAngle`, and the Banshee hover bob. It does not allocate.
+    - `scene.update` applies the camera sway, the cloud and fog drift by `driftAngle`, and the Banshee hover bob. Graves, ground, fence, gate and trees stay static. It does not allocate.
     - _Requirements: 3.5, 5.1, 5.2, 5.8, 7.1_
   - [ ] 2.3 Add the motes in `shaders/motes.ts` and the scene
     - Hem motes: `ART.moteCount` (1,500–2,500) additive `Points`. Each position comes from `(seed, u)` in the vertex shader with phase `fract(seed + k·u)` for whole-number k, size `mix(1, 3, seed) · pixelRatio`.
@@ -95,7 +95,7 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - **Property 2** (`// Feature: landing-hero-3d, Property 2: The loop has no seam and stays in range`): channel ranges for any u, `heroTimeline(0)` ≈ `heroTimeline(1 − 1e-9)` for every channel, and idle values outside `[0.55, 0.95]`.
     - _Requirements: 5.1, 5.8, 6.5, 9.3_
   - [ ] 3.3 Write `apps/web/test/landing-hero-3d-placement.property.test.ts`
-    - **Property 3** (`// Feature: landing-hero-3d, Property 3: Placement is deterministic and keeps the sightlines clear`) over `fc.integer({ min: 0, max: 2 ** 32 - 1 })`: same seed deep-equals, 20–30 graves, no grave in the path strip, no grave in the Banshee screen band at aspects 1.2, 16/9 and 2.6 over 32 treadmill samples, Hero_Tombstone outside the path and the band.
+    - **Property 3** (`// Feature: landing-hero-3d, Property 3: Placement is deterministic and keeps the sightlines clear`) over `fc.integer({ min: 0, max: 2 ** 32 - 1 })`: same seed deep-equals, 20–30 graves, no grave in the path strip, no grave in the Banshee screen band at aspects 1.2, 16/9 and 2.6 (static graves, no treadmill sampling), Hero_Tombstone outside the path and the band.
     - Plus `ART.seed` as a fixed example.
     - _Requirements: 5.5, 5.10, 9.2_
   - [ ] 3.4 Write `apps/web/test/landing-hero-3d-lint.test.ts`

@@ -15,7 +15,7 @@ Small edits: `page.tsx` renders `<HeroCanvas />` inside the Hero; `landing.modul
 Design decisions:
 - **Three-free modules carry all logic that can be tested.** Gate, freeze parsing, the loop timeline and placement are plain functions with no `three` import, so Vitest runs them in the existing `node` environment. The three-based files only turn their output into GPU state.
 - **One timeline function drives everything.** `heroTimeline(u)` returns every animated value for a Loop_Phase. The scene copies these values into uniforms and transforms once per frame. A frozen `heroT` and a live clock go through the same path, so a screenshot at `heroT=0.62` is the frame a visitor sees at 24.8 s.
-- **Periodic motion fits the loop exactly.** A value that repeats inside the loop uses a whole number of cycles per 40 s, so `u = 0` and `u → 1` match. That makes the hover bob 7 cycles per loop, a period of 40/7 ≈ 5.71 s. The roadmap's 6 s would leave a seam: 40/6 is not a whole number. Cloud and fog noise drift move the noise domain around a circle (`offset = R·(cos 2πu, sin 2πu)`) instead of in a straight line. Treadmill tombstones move one wrap length L per loop. Each mote's phase is `fract(seed + k·u)` with a whole number k.
+- **Periodic motion fits the loop exactly.** A value that repeats inside the loop uses a whole number of cycles per 40 s, so `u = 0` and `u → 1` match. That makes the hover bob 7 cycles per loop, a period of 40/7 ≈ 5.71 s. The roadmap's 6 s would leave a seam: 40/6 is not a whole number. Cloud and fog noise drift move the noise domain around a circle (`offset = R·(cos 2πu, sin 2πu)`) instead of in a straight line. Each mote's phase is `fract(seed + k·u)` with a whole number k.
 - **The time-only clock removes delta-time bugs.** No value integrates over frames. The Stage advances its clock by `min(dt, 0.1 s)`, so a background-tab pause or a long frame can only delay the loop and can never break the scene state.
 - **No layout shift.** The full-bleed layout, the hero height and the scrim apply at ≥ 768 px whether or not the live render runs (Requirement 1.4). The canvas is `position: absolute; inset: 0` and starts at opacity 0.
 - **Opaque pass first.** three.js draws opaque objects before transparent ones. The sky (`depthTest: false`, `depthWrite: false`, `renderOrder -1`) and the opaque graves draw in the opaque pass. Moon rays, far fog, Banshee, near fog and motes follow in the transparent pass by explicit `renderOrder`. Depth testing keeps the rays and far fog behind the graves, so the result matches the order in Requirement 5.11.
@@ -147,7 +147,6 @@ export interface HeroFrame {
   u: number;
   bob: number;          // metres, ART.bobAmplitude · sin(2π·7u)  (±0.03)
   sway: { x: number; y: number };   // camera, whole cycles per loop
-  treadmill: number;    // u, so z offset = u·L (wraps by z mod L)
   driftAngle: number;   // 2πu, for cloud and fog noise offsets
   flare: number;        // 0..1 ember on Hero_Tombstone
   turn: number;         // 0..1, × ART.bansheeTurnDeg (20°)
@@ -178,7 +177,7 @@ The tombstone settles back between 0.75 and 0.95 while the fog passes over it, s
 ```ts
 export interface Grave { x: number; z: number; height: number; tiltRad: number; yawRad: number }
 export interface Layout {
-  graves: Grave[];                       // 20–30, treadmill field
+  graves: Grave[];                       // 20–30, static
   trees: { x: number; z: number; height: number }[];
   fence: { x0: number; x1: number; z: number }[];
   heroTombstone: { x: number; z: number };
@@ -189,9 +188,9 @@ export function bansheeAnchor(aspect: number): { x: number; y: number; z: number
 export function layoutGraveyard(seed: number): Layout   // mulberry32(seed), rejection sampling
 ```
 
-- Candidates are drawn in the field box from Art_File. A grave is rejected if its x lies in the path strip, or if its treadmill track (z sampled at 32 points over one wrap) ever projects into the Banshee's screen band. The band is the Banshee's screen x range widened by a margin, for every aspect in `[ART.minAspect, ART.maxAspect]` (1.2–2.6). Sampling stops when the target count, itself drawn from 20–30, is reached, or after a fixed number of tries. The test pins that every seed reaches at least 20.
+- Candidates are drawn in the field box from Art_File. A grave is rejected if its x lies in the path strip, or if it projects into the Banshee's screen band. The band is the Banshee's screen x range widened by a margin, for every aspect in `[ART.minAspect, ART.maxAspect]` (1.2–2.6). Sampling stops when the target count, itself drawn from 20–30, is reached, or after a fixed number of tries. The test pins that every seed reaches at least 20.
 - `bansheeAnchor(aspect)` puts the Banshee at screen x ≈ `ART.bansheeScreenX` (right third) for the given aspect at the fixed vertical FOV. `scene.resize` calls it, and Placement uses it for the band.
-- The hero tombstone, gate, trees and fence are backdrop pieces off the treadmill, placed by the same seeded generator in fixed zones from Art_File.
+- The graves, hero tombstone, gate, trees and fence are static (no treadmill). The backdrop pieces are placed by the same seeded generator in fixed zones from Art_File.
 
 ### Scene (`graveyard-scene.ts`)
 
@@ -210,8 +209,8 @@ export function buildGraveyardScene(layout: Layout, art: typeof ART): GraveyardS
 | Sky (−1) | Back-side `SphereGeometry(…, 32, 16)` + ShaderMaterial: night gradient, 4-octave fbm clouds offset by `driftAngle`, moon disc + halo in one shader at the moon direction from `resize` | 1 |
 | Moon rays (1) | 4 quads merged into one BufferGeometry, additive, streak noise, edge fades, kept at screen x ≥ 0.5 | 1 |
 | Far fog (2) | 3 camera-facing planes, fbm (3 octaves) + UV-edge and near-camera fade, alpha ≤ `ART.fogLayerMaxAlpha`, ring uniforms | 3 |
-| Ground (0, opaque) | Plane, MeshBasicMaterial with patched height fog, procedural darkening offset by `treadmill` | 1 |
-| Graves (0, opaque) | InstancedMesh of a low-poly tombstone (≈ 40 tris), per-instance matrix updated from `treadmill` | 1 |
+| Ground (0, opaque) | Plane, MeshBasicMaterial with patched height fog, static procedural darkening | 1 |
+| Graves (0, opaque) | InstancedMesh of a low-poly tombstone (≈ 40 tris), static per-instance matrices | 1 |
 | Hero tombstone (0) | One mesh, ShaderMaterial with `flare` / `resurrect` emissive uniforms and the same fog patch | 1 |
 | Trees, fence, gate (0) | Silhouettes merged per kind | 3 |
 | Candle glow (3) | Additive sprite, offset and scale bowed by the ring | 1 |
@@ -318,7 +317,7 @@ Expected timeline values (pinned by tests, ε = 1e-6):
 
 ### Property 3: Placement is deterministic and keeps the sightlines clear
 
-*For any* 32-bit seed, `layoutGraveyard(seed)` deep-equals a second call with the same seed. It has 20–30 graves. No grave's x lies in the path strip. For aspects 1.2, 16/9 and 2.6 and 32 treadmill samples, no grave projects into the Banshee's screen band. The hero tombstone lies outside the path and the band.
+*For any* 32-bit seed, `layoutGraveyard(seed)` deep-equals a second call with the same seed. It has 20–30 graves. No grave's x lies in the path strip. For aspects 1.2, 16/9 and 2.6, no grave projects into the Banshee's screen band. The hero tombstone lies outside the path and the band.
 
 **Validates: Requirements 5.10, 9.2**
 
