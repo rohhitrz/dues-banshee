@@ -4,14 +4,14 @@
  * `import()` in HeroCanvas, so three.js stays out of the server bundle and the
  * first client chunk.
  *
- * Task 1.4: the loop always passes IDLE_FRAME, so nothing moves. Task 2.2
- * switches it to `heroTimeline(frozenPhase ?? loopPhase(t))`.
+ * Every frame passes `heroTimeline(frozenPhase ?? loopPhase(t))` into one
+ * preallocated HeroFrame, so the loop does not allocate.
  */
 import { Color, SRGBColorSpace, WebGLRenderer } from "three";
 import { ART, PALETTE } from "./art";
 import { buildGraveyardScene, type GraveyardScene } from "./graveyard-scene";
 import { layoutGraveyard } from "./placement";
-import { IDLE_FRAME } from "./timeline";
+import { heroTimeline, loopPhase, type HeroFrame } from "./timeline";
 
 export interface StageOptions {
   canvas: HTMLCanvasElement;
@@ -29,7 +29,9 @@ export interface Stage {
 const FRAME_WINDOW = 60;
 
 export async function createStage(opts: StageOptions): Promise<Stage> {
-  const { canvas, onFirstFrame, onContextLost } = opts;
+  const { canvas, frozenPhase, onFirstFrame, onContextLost } = opts;
+  /** Reused every frame (heroTimeline writes into it). */
+  const frame: HeroFrame = heroTimeline(frozenPhase ?? 0);
 
   let renderer: WebGLRenderer | null = null;
   let graveyard: GraveyardScene | null = null;
@@ -41,9 +43,7 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
   let intersecting = false;
 
   // Clock: t advances by the clamped delta only, so a paused tab or a long
-  // frame delays the loop and never breaks the scene state. Read from task 2.2
-  // on (`loopPhase(t)`); in task 1.4 the frame is always IDLE_FRAME.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // frame delays the loop and never breaks the scene state.
   let t = 0;
   let lastTime: number | null = null;
 
@@ -69,6 +69,7 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     if (frameCount === FRAME_WINDOW && frameSum / FRAME_WINDOW > ART.slowFrameMs) {
       droppedPixelRatio = true;
       renderer.setPixelRatio(ART.slowPixelRatio);
+      graveyard?.setPixelRatio(ART.slowPixelRatio);
       const { width, height } = canvas.getBoundingClientRect();
       if (width > 0 && height > 0) renderer.setSize(width, height, false);
     }
@@ -84,7 +85,8 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
         recordFrameTime(dtMs);
       }
       lastTime = now;
-      graveyard.update(IDLE_FRAME);
+      heroTimeline(frozenPhase ?? loopPhase(t), frame);
+      graveyard.update(frame);
       renderer.render(graveyard.scene, graveyard.camera);
     } catch {
       stopLoop();
@@ -156,6 +158,7 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     listenersAttached = true;
 
     graveyard = buildGraveyardScene(layoutGraveyard(ART.seed), ART);
+    graveyard.setPixelRatio(renderer.getPixelRatio());
 
     const box = canvas.getBoundingClientRect();
     resize(box.width, box.height);
@@ -164,7 +167,9 @@ export async function createStage(opts: StageOptions): Promise<Stage> {
     // A cleanup or a lost context during compile wins over the first frame.
     if (disposed || !renderer || !graveyard) return { dispose };
 
-    graveyard.update(IDLE_FRAME);
+    // First frame at the start phase (t = 0, or the frozen phase).
+    heroTimeline(frozenPhase ?? loopPhase(t), frame);
+    graveyard.update(frame);
     renderer.render(graveyard.scene, graveyard.camera);
 
     if (process.env.NODE_ENV !== "production") {

@@ -53,28 +53,28 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
     - If the Banshee is not approved: replace her with eyes in the fog only (two eye slits and a glow behind the gate), keep the rest, and commit that before task 2.
     - _Requirements: 1.6, 10.1, 10.2, 10.4_
 
-- [ ] 2. Motion, motes and the signature moment
-  - [ ] 2.1 Implement `heroTimeline(u)` in `apps/web/lib/landing-hero-3d/timeline.ts`
+- [~] 2. Motion, motes and the signature moment
+  - [x] 2.1 Implement `heroTimeline(u)` in `apps/web/lib/landing-hero-3d/timeline.ts`
     - Replace the stub with the full `HeroFrame` and the schedule table of design.md. Every periodic value uses whole cycles per loop (bob `sin(2π·7u)`, sway, `driftAngle = 2πu`). There is no treadmill channel. Flare, turn, eye, ring, resurrect and rise follow the u ranges of the table. Every channel is at idle outside `[0.55, 0.95]`.
     - It stays three-free.
     - _Requirements: 5.1, 5.8, 6.1, 6.2, 6.3, 6.4, 6.5_
-  - [ ] 2.2 Wire the idle motion into the Stage and scene
+  - [x] 2.2 Wire the idle motion into the Stage and scene
     - The Stage passes `heroTimeline(u)` every frame, with `u = frozenPhase ?? loopPhase(t)`.
     - `scene.update` applies the camera sway, the cloud and fog drift by `driftAngle`, and the Banshee hover bob. Graves, ground, fence, gate and trees stay static. It does not allocate.
     - _Requirements: 3.5, 5.1, 5.2, 5.8, 7.1_
-  - [ ] 2.3 Add the motes in `shaders/motes.ts` and the scene
+  - [x] 2.3 Add the motes in `shaders/motes.ts` and the scene
     - Hem motes: `ART.moteCount` (1,500–2,500) additive `Points`. Each position comes from `(seed, u)` in the vertex shader with phase `fract(seed + k·u)` for whole-number k, size `mix(1, 3, seed) · pixelRatio`.
     - Event motes: `ART.eventMoteCount` `Points`, ember during the flare and spectral during the resurrection, driven by `flare` and `resurrect`.
     - Render order 6.
     - _Requirements: 5.9, 5.11, 6.1, 6.4_
-  - [ ] 2.4 Implement the signature moment
+  - [x] 2.4 Implement the signature moment
     - Hero_Tombstone emissive ramp from `flare`, then `resurrect` (ember → spectral) and `rise` (easeOutBack, 0.5 units).
     - Banshee yaw from `turn` × 20°, and eye-slit and eye-glow intensity from `eye`.
     - Wail ring `ringStrength · exp(-pow((dist - ringRadius) / ringWidth, 2))` in the fog (noise offset, spectral tint ≤ `ringTintMax`), the candle glow (bowed outward) and the event motes.
     - Uniform changes only: no new lights and no material or program changes during the event.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
     - Notes: Sky and fog still read charcoal grey at heroT=0.3; nudge the sky gradient and fog colour toward night #0C0A14 violet (palette only) while keeping the moon backlight. Keep the banshee silhouette, rim and eyes exactly as approved at checkpoint 1.
-  - [ ] 2.5 Verify and commit
+  - [-] 2.5 Verify and commit
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green.
     - The dev log shows under 40 draw calls and under 60,000 triangles.
     - Commit (for example `feat(web): animate the landing hero loop and signature moment`).

@@ -8,11 +8,15 @@
  *
  * Render order (Requirement 5.11, design.md "Opaque pass first"):
  *   sky -1 (opaque pass, no depth) → graves/ground/props 0 (opaque) →
- *   moon rays 1 → far fog 2 → candle 3 → Banshee + eye glow 4 → near fog 5.
+ *   moon rays 1 → far fog 2 → candle 3 → Banshee + eye glow 4 → near fog 5 →
+ *   hem and event motes 6.
  *
- * `update` copies HeroFrame values into uniforms only (no allocation). In task
- * 1.5 the Stage passes IDLE_FRAME; transforms (sway, bob, turn) are wired in
- * task 2. Graves, ground, fence, gate and trees are static.
+ * `update` copies HeroFrame values into uniforms and transforms (no
+ * allocation): camera sway, circular cloud/fog noise drift and the Banshee
+ * hover bob (task 2.2), and the signature moment (task 2.4): hero tombstone
+ * flare → resurrection and rise, the Banshee's 20° turn and eye ramp, and the
+ * wail ring in the fog, the candle glow and the event motes. Graves, ground,
+ * fence, gate and trees are static.
  */
 import {
   AdditiveBlending,
@@ -32,6 +36,7 @@ import {
   MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
   Quaternion,
   Scene,
   ShaderMaterial,
@@ -48,6 +53,7 @@ import { bansheeAnchor, mulberry32, type Layout } from "./placement";
 import type { HeroFrame } from "./timeline";
 import { BANSHEE_FRAGMENT, BANSHEE_VERTEX } from "./shaders/banshee";
 import { FOG_PLANE_FRAGMENT, FOG_PLANE_VERTEX, patchHeightFog } from "./shaders/fog";
+import { EVENT_MOTES_VERTEX, HEM_MOTES_VERTEX, MOTES_FRAGMENT } from "./shaders/motes";
 import {
   GLOW_FRAGMENT,
   GLOW_VERTEX,
@@ -64,6 +70,8 @@ export interface GraveyardScene {
   /** Uniforms + transforms only, no allocation. */
   update(frame: HeroFrame): void;
   resize(aspect: number): void;
+  /** Keeps mote sizes in device pixels in step with the renderer's pixel ratio. */
+  setPixelRatio(pixelRatio: number): void;
   dispose(): void;
 }
 
@@ -242,7 +250,10 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   const spectral = new Color(PALETTE.spectral);
   const ember = new Color(PALETTE.ember);
   const moonlight = new Color(PALETTE.moonlight);
-  const fogColor = night.clone().lerp(moonlight, art.fogMoonMix);
+  // Night-violet push (checkpoint 1): Palette hues only, scaled/mixed by ART weights.
+  const fogColor = night.clone().multiplyScalar(art.fogNightGain).lerp(moonlight, art.fogMoonMix);
+  const skyZenith = nightDeep.clone().lerp(night, art.skyZenithNightMix);
+  const skyHorizon = night.clone().multiplyScalar(art.skyHorizonGain).lerp(moonlight, art.fogMoonMix);
 
   const scene = new Scene();
   scene.fog = new FogExp2(fogColor.getHex(), art.fogDensity);
@@ -264,8 +275,8 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        uZenith: { value: nightDeep.clone() },
-        uHorizon: { value: fogColor.clone() },
+        uZenith: { value: skyZenith },
+        uHorizon: { value: skyHorizon },
         uCloudDark: { value: night.clone() },
         uCloudLit: { value: night.clone().lerp(moonlight, art.cloudMoonMix) },
         uMoonlight: { value: moonlight.clone() },
@@ -308,10 +319,23 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   const tanHalf = Math.tan((art.vFovDeg * DEG) / 2);
   const fogTint = fogColor.clone().lerp(moonlight, art.fogPlaneMoonMix);
   const fogPlaneUniforms: { uDrift: { value: Vector2 } }[] = [];
+  // Wail ring uniforms shared by every fog plane (same {value} objects).
+  const fogRing = {
+    uSpectral: { value: spectral.clone() },
+    uRingCenter: { value: new Vector2(0, 0) },
+    uRingRadius: { value: 0 },
+    uRingStrength: { value: 0 },
+    uRingWidth: { value: art.ringWidth as number },
+    uRingTintMax: { value: art.ringTintMax as number },
+    uRingNoiseOffset: { value: art.ringFogNoiseOffset as number },
+    uRingDensityBoost: { value: art.ringFogDensityBoost as number },
+    uMinScreenX: { value: art.brightMinScreenX as number },
+  };
   const addFogPlane = (depth: number, order: number, index: number): void => {
     const width = 2 * depth * tanHalf * art.maxAspect * 1.25;
     const height = art.fogPlaneYMax - art.fogPlaneYMin;
     const uniforms = {
+      ...fogRing,
       uTint: { value: fogTint.clone() },
       uMaxAlpha: { value: art.fogLayerMaxAlpha },
       uNoiseScale: { value: art.fogPlaneNoiseScale },
@@ -375,6 +399,8 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
           uGrain: { value: art.stoneGrain },
           uDimX: { value: art.stoneDimScreenX },
           uLeftDim: { value: art.stoneLeftDim },
+          uEmissive: { value: ember.clone() },
+          uEmissiveStrength: { value: 0 },
         },
       }),
     );
@@ -400,10 +426,14 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   graves.frustumCulled = false;
   scene.add(graves);
 
-  // ── Hero tombstone (0): same shading, slightly brighter; no flare yet ──
+  // ── Hero tombstone (0): same shading (same program), slightly brighter; the
+  // signature moment drives uEmissive / uEmissiveStrength and its height. ──
   const heroMat = stoneMaterial(art.heroStoneBoneMix);
+  const heroEmissive = heroMat.uniforms.uEmissive as { value: Color };
+  const heroEmissiveStrength = heroMat.uniforms.uEmissiveStrength as { value: number };
   const heroTombstone = new Mesh(stoneGeo, heroMat);
-  heroTombstone.position.set(layout.heroTombstone.x, -0.03, layout.heroTombstone.z);
+  const heroBaseY = -0.03;
+  heroTombstone.position.set(layout.heroTombstone.x, heroBaseY, layout.heroTombstone.z);
   heroTombstone.scale.set(1.1, art.heroTombstoneHeight, 1.1);
   heroTombstone.rotation.y = Math.atan2(art.camera.x - layout.heroTombstone.x, art.camera.z - layout.heroTombstone.z);
   scene.add(heroTombstone);
@@ -514,18 +544,140 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
   eyeGlow.frustumCulled = false;
   banshee.add(eyeGlow);
 
+  // ── Motes (6): hem motes follow the Banshee; event motes sit on the hero tombstone ─
+  /** Point geometry with seeded aSeed / aRand attributes; positions come from the vertex shader. */
+  const moteGeometry = (count: number, seed: number): BufferGeometry => {
+    const rng = mulberry32(seed);
+    const seeds = new Float32Array(count);
+    const rand = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      seeds[i] = rng();
+      rand[i * 3] = rng();
+      rand[i * 3 + 1] = rng();
+      rand[i * 3 + 2] = rng();
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3));
+    g.setAttribute("aSeed", new BufferAttribute(seeds, 1));
+    g.setAttribute("aRand", new BufferAttribute(rand, 3));
+    return track(g);
+  };
+  const moteCommonUniforms = (cycles: number, jitter: number) => ({
+    uPhase: { value: 0 },
+    uCycles: { value: cycles },
+    uCycleJitter: { value: jitter },
+    uPixelRatio: { value: 1 },
+    uSizePx: { value: new Vector2(art.moteSizePx.min, art.moteSizePx.max) },
+    uMinScreenX: { value: art.brightMinScreenX },
+    uScreenFade: { value: art.moteScreenFade },
+  });
+
+  const hemMoteUniforms = {
+    ...moteCommonUniforms(art.moteCyclesPerLoop, art.moteCycleJitter),
+    uHeight: { value: bansheeH },
+    uHemFrac: { value: art.hemDissolveFrac },
+    uRise: { value: new Vector2(art.moteRise.min, art.moteRise.max) },
+    uSpread: { value: art.moteSpread },
+    uDepthSpread: { value: art.moteDepthSpread },
+    uAlpha: { value: art.moteAlpha },
+    uColorA: { value: moonlight.clone() },
+    uColorB: { value: spectral.clone() },
+    uTintMax: { value: art.moteSpectralMax },
+  };
+  const hemMotes = new Points(
+    moteGeometry(art.moteCount, art.seed * 17 + 1),
+    trackMat(
+      new ShaderMaterial({
+        vertexShader: HEM_MOTES_VERTEX,
+        fragmentShader: MOTES_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: hemMoteUniforms,
+      }),
+    ),
+  );
+  hemMotes.renderOrder = 6;
+  hemMotes.frustumCulled = false;
+  hemMotes.position.z = 0.03; // just in front of the quad
+  banshee.add(hemMotes);
+
+  const eventMoteUniforms = {
+    ...moteCommonUniforms(art.eventMoteCyclesPerLoop, art.eventMoteCycleJitter),
+    uStoneHeight: { value: art.heroTombstoneHeight as number },
+    uRise: { value: new Vector2(art.eventMoteRise.min, art.eventMoteRise.max) },
+    uSpread: { value: art.eventMoteSpread },
+    uFlare: { value: 0 },
+    uResurrect: { value: 0 },
+    uAlpha: { value: art.eventMoteAlpha },
+    uRingCenter: { value: new Vector2(0, 0) },
+    uRingRadius: { value: 0 },
+    uRingStrength: { value: 0 },
+    uRingWidth: { value: art.ringWidth },
+    uColorA: { value: ember.clone() },
+    uColorB: { value: spectral.clone() },
+    uTintMax: { value: 1 },
+  };
+  const eventMotes = new Points(
+    moteGeometry(art.eventMoteCount, art.seed * 23 + 2),
+    trackMat(
+      new ShaderMaterial({
+        vertexShader: EVENT_MOTES_VERTEX,
+        fragmentShader: MOTES_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: eventMoteUniforms,
+      }),
+    ),
+  );
+  const eventMotesBaseY = heroTombstone.position.y;
+  eventMotes.position.set(layout.heroTombstone.x, eventMotesBaseY, layout.heroTombstone.z);
+  eventMotes.renderOrder = 6;
+  eventMotes.frustumCulled = false;
+  // Visible at build so compileAsync compiles its program up front (no compile
+  // during the signature moment); update() hides it while idle.
+  eventMotes.visible = true;
+  scene.add(eventMotes);
+
   // ── Resize: re-anchor the Banshee, her rise and the moon ────────────────
   const ndc = new Vector3();
   const screenA = new Vector3();
+  // Banshee rest height from the last resize, and the last hover bob, so a
+  // resize mid-loop keeps her at the current bob offset.
+  let bansheeBaseY = 0;
+  let lastBob = 0;
+  // Camera-facing rest yaw, and the signed turn toward the hero tombstone
+  // (radians at turn = 1); lastTurn keeps a mid-loop resize on the current yaw.
+  let bansheeRestYaw = 0;
+  let bansheeTurnRad = 0;
+  let lastTurn = 0;
+  // Candle: rest position and the unit xz direction away from the Banshee
+  // (the ring bows the glow outward along it); distance for the ring.
+  const candleOut = new Vector2(1, 0);
+  let candleDist = 0;
+  const candleIntensity = candleMat.uniforms.uIntensity as { value: number };
+  const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
   const resize = (aspect: number): void => {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
     const anchor = bansheeAnchor(aspect);
-    banshee.position.set(anchor.x, anchor.y, anchor.z);
-    banshee.rotation.set(0, Math.atan2(camera.position.x - anchor.x, camera.position.z - anchor.z), 0);
+    bansheeBaseY = anchor.y;
+    banshee.position.set(anchor.x, anchor.y + lastBob, anchor.z);
+    // Yaw from the camera's rest position, so the sway never skews her facing.
+    bansheeRestYaw = Math.atan2(art.camera.x - anchor.x, art.camera.z - anchor.z);
+    const toTomb = Math.atan2(layout.heroTombstone.x - anchor.x, layout.heroTombstone.z - anchor.z);
+    bansheeTurnRad = Math.sign(wrapAngle(toTomb - bansheeRestYaw)) * art.bansheeTurnDeg * DEG;
+    banshee.rotation.set(0, bansheeRestYaw + bansheeTurnRad * lastTurn, 0);
     rise.position.set(anchor.x, 0, anchor.z);
+    eventMoteUniforms.uRingCenter.value.set(anchor.x, anchor.z);
+    fogRing.uRingCenter.value.set(anchor.x, anchor.z);
+    candleOut.set(candlePos.x - anchor.x, candlePos.z - anchor.z);
+    candleDist = candleOut.length();
+    if (candleDist > 1e-6) candleOut.divideScalar(candleDist);
+    else candleOut.set(-1, 0);
 
     ndc.set(art.moonScreen.x * 2 - 1, art.moonScreen.y * 2 - 1, 0.5).unproject(camera);
     moonDir.copy(ndc).sub(camera.position).normalize();
@@ -543,8 +695,57 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     const r = art.noiseDriftRadius;
     drift.set(r * Math.cos(frame.driftAngle), r * Math.sin(frame.driftAngle));
     for (const u of fogPlaneUniforms) u.uDrift.value.copy(drift);
+
+    // Camera sway around the rest position (pitch unchanged). The sky sphere
+    // follows the camera so the moon and clouds stay at infinity.
+    camera.position.set(art.camera.x + frame.sway.x, art.camera.y + frame.sway.y, art.camera.z);
+    camera.updateMatrixWorld();
+    sky.position.copy(camera.position);
+
+    // Banshee hover bob (metres); the eye glow is her child and follows.
+    lastBob = frame.bob;
+    banshee.position.y = bansheeBaseY + frame.bob;
+
+    // ── Signature moment: uniforms and transforms only (Requirement 6.6) ──
+    // Banshee turns toward the hero tombstone (yaw-only, on top of the camera-facing rest yaw).
+    lastTurn = frame.turn;
+    banshee.rotation.y = bansheeRestYaw + bansheeTurnRad * frame.turn;
+
+    // Hero tombstone: ember flare, then ember → spectral (restrained) and the rise.
+    heroEmissive.value.copy(ember).lerp(spectral, frame.resurrect);
+    heroEmissiveStrength.value =
+      art.heroFlareStrength * frame.flare * (1 - frame.resurrect) + art.heroSpectralStrength * frame.resurrect;
+    heroTombstone.position.y = heroBaseY + frame.rise;
+
+    // Wail ring through the fog planes (shared uniforms).
+    fogRing.uRingRadius.value = frame.ringRadius;
+    fogRing.uRingStrength.value = frame.ringStrength;
+
+    // Candle glow bows outward from the Banshee as the ring passes it.
+    const rd = (candleDist - frame.ringRadius) / art.ringWidth;
+    const candleRing = frame.ringStrength * Math.exp(-rd * rd);
+    const bow = art.candleBow * candleRing;
+    candle.position.set(candlePos.x + candleOut.x * bow, candlePos.y, candlePos.z + candleOut.y * bow);
+    candle.scale.setScalar(art.candle.size * (1 + art.candleRingScale * candleRing));
+    candleIntensity.value = art.candleStrength * (1 + art.candleRingIntensity * candleRing);
+
     bansheeUniforms.uEye.value = frame.eye;
     eyeUniforms.uIntensity.value = frame.eye * art.eyeGlowStrength;
+
+    // Motes: phase from u only; event motes follow the tombstone's rise.
+    hemMoteUniforms.uPhase.value = frame.u;
+    eventMoteUniforms.uPhase.value = frame.u;
+    eventMoteUniforms.uFlare.value = frame.flare;
+    eventMoteUniforms.uResurrect.value = frame.resurrect;
+    eventMoteUniforms.uRingRadius.value = frame.ringRadius;
+    eventMoteUniforms.uRingStrength.value = frame.ringStrength;
+    eventMotes.position.y = eventMotesBaseY + frame.rise;
+    eventMotes.visible = frame.flare > 0 || frame.resurrect > 0;
+  };
+
+  const setPixelRatio = (pixelRatio: number): void => {
+    hemMoteUniforms.uPixelRatio.value = pixelRatio;
+    eventMoteUniforms.uPixelRatio.value = pixelRatio;
   };
 
   let disposed = false;
@@ -557,5 +758,5 @@ export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
     scene.clear();
   };
 
-  return { scene, camera, update, resize, dispose };
+  return { scene, camera, update, resize, setPixelRatio, dispose };
 }

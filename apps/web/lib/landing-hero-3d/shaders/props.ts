@@ -93,6 +93,8 @@ uniform float uEdgeHighlight;
 uniform float uGrain;
 uniform float uDimX;
 uniform float uLeftDim;
+uniform vec3 uEmissive;
+uniform float uEmissiveStrength;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 varying vec3 vLocal;
@@ -118,6 +120,11 @@ void main() {
   float moonSide = smoothstep(-0.05, 0.22, q.x) * smoothstep(0.62, 0.95, q.y);
   col += uMoonlight * uStone * uEdgeHighlight * edge * moonSide * right;
   col *= mix(uLeftDim, 1.0, right);
+
+  // Signature moment (hero tombstone only; 0 on the graves): an inner glow that
+  // is stronger toward the top and along the edge, never a flat fill.
+  float glow = (0.25 + 0.55 * smoothstep(0.1, 1.0, y) + 0.6 * edge) * (0.85 + 0.15 * grain);
+  col += uEmissive * uEmissiveStrength * glow * right;
 
   col = mix(col, uFogColor, heightFogFactor(vViewDepth, vWorld.y, uFogDensity));
   gl_FragColor = vec4(col, 1.0);

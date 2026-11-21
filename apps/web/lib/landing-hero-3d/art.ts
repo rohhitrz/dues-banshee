@@ -107,6 +107,15 @@ export const ART = {
   riseOvershoot: 1.70158,
   /** Candle glow bow distance at full ring strength (m). */
   candleBow: 0.25,
+  /** Candle glow scale and intensity gain at full ring strength (fraction). */
+  candleRingScale: 0.3,
+  candleRingIntensity: 0.4,
+  /** Fog planes: noise-domain offset (noise units) and density boost at full ring strength. */
+  ringFogNoiseOffset: 0.8,
+  ringFogDensityBoost: 0.35,
+  /** Hero tombstone emissive strength: ember at full flare, spectral at full resurrection (restrained). */
+  heroFlareStrength: 1.1,
+  heroSpectralStrength: 0.3,
 
   // ── Graveyard layout (world xz, metres) ─────────────────────────────────
   /** Tombstone count range (Requirement 5.5: 20–30). */
@@ -152,6 +161,23 @@ export const ART = {
   moteSizePx: { min: 1, max: 3 },
   /** Whole-number mote cycles per loop (phase = fract(seed + k·u)). */
   moteCyclesPerLoop: 3,
+  /** Per-point extra whole cycles: k = cycles + floor(rand · jitter), so speeds vary. */
+  moteCycleJitter: 3,
+  /** Hem motes: max alpha (faint), rise over one life (figure heights), outward drift, depth spread (m). */
+  moteAlpha: 0.35,
+  moteRise: { min: 0.08, max: 0.25 },
+  moteSpread: 0.06,
+  moteDepthSpread: 0.3,
+  /** Hem mote tint: share of spectral mixed into moonlight at most. */
+  moteSpectralMax: 0.6,
+  /** Event motes: whole cycles per loop (≈ 3.3 s life), alpha, rise over one life (m), half-width (m). */
+  eventMoteCyclesPerLoop: 12,
+  eventMoteCycleJitter: 2,
+  eventMoteAlpha: 0.8,
+  eventMoteRise: { min: 0.8, max: 1.6 },
+  eventMoteSpread: 0.32,
+  /** Motes fade out over this screen-x width left of brightMinScreenX + width. */
+  moteScreenFade: 0.03,
 
   // ── Placement tuning ────────────────────────────────────────────────────
   /** Half-width (m) used for a grave's path and band checks (widest grave, tilt included). */
@@ -173,8 +199,16 @@ export const ART = {
   /** Mix toward moonlight (linear) for the fog colour, the sky horizon and the ground highlights. Low, so fog stays night-violet. */
   fogMoonMix: 0.002,
   groundMoonMix: 0.003,
+  /**
+   * Night-violet push (checkpoint 1: sky and fog read charcoal). The zenith
+   * mixes nightDeep toward night; the horizon and fog use night scaled by a
+   * gain (linear), so the hue stays the Palette's #0C0A14 violet.
+   */
+  skyZenithNightMix: 0.75,
+  skyHorizonGain: 1.6,
+  fogNightGain: 1.35,
   /** Mix toward moonlight of the moon-lit cloud colour. */
-  cloudMoonMix: 0.08,
+  cloudMoonMix: 0.05,
   /**
    * Stone shading (graves and hero tombstone): mix of night toward bone, the
    * vertical gradient (base → top multiplier), ground-contact darkening height
@@ -195,7 +229,7 @@ export const ART = {
   moonHaloStrength: 0.07,
   cloudCover: 0.5,
   /** Fog plane look: mix toward moonlight of the plane tint, noise scale, vertical falloff (per m). */
-  fogPlaneMoonMix: 0.02,
+  fogPlaneMoonMix: 0.008,
   fogPlaneNoiseScale: 0.22,
   fogPlaneFalloff: 0.8,
   /** Fog plane height range (m, world y); the profile fades in from the ground so no ground seam shows. */

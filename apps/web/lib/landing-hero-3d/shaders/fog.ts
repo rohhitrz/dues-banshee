@@ -69,6 +69,7 @@ export const FOG_PLANE_VERTEX = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorld;
 varying float vViewDepth;
+varying float vScreenX;
 void main() {
   vUv = uv;
   vec4 world = modelMatrix * vec4(position, 1.0);
@@ -76,6 +77,7 @@ void main() {
   vec4 mv = viewMatrix * world;
   vViewDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
+  vScreenX = gl_Position.x / gl_Position.w * 0.5 + 0.5;
 }
 `;
 
@@ -87,16 +89,35 @@ uniform float uFalloff;
 uniform float uNearFade;
 uniform vec2 uSeedOffset;
 uniform vec2 uDrift;
+uniform vec3 uSpectral;
+uniform vec2 uRingCenter;
+uniform float uRingRadius;
+uniform float uRingStrength;
+uniform float uRingWidth;
+uniform float uRingTintMax;
+uniform float uRingNoiseOffset;
+uniform float uRingDensityBoost;
+uniform float uMinScreenX;
 varying vec2 vUv;
 varying vec3 vWorld;
 varying float vViewDepth;
+varying float vScreenX;
 ${COMMON_GLSL}
 ${NOISE_GLSL}
 void main() {
+  // Wail ring: exp(-pow((dist - r) / w, 2)), squared by hand (pow() is undefined
+  // for a negative base). dist from the Banshee anchor in world xz. Faded out
+  // left of the bright-element limit so the text column stays dark.
+  float rd = (length(vWorld.xz - uRingCenter) - uRingRadius) / uRingWidth;
+  float ring = uRingStrength * exp(-rd * rd)
+             * smoothstep(uMinScreenX - 0.05, uMinScreenX + 0.05, vScreenX);
+
   vec2 p = vec2(vWorld.x, vWorld.y * 2.2) * uNoiseScale + uSeedOffset + uDrift;
+  p += ring * uRingNoiseOffset * vec2(0.8, -0.6);
   float n = fbm(p, 3);
   float n2 = fbm(p * 0.45 + vec2(3.1, 7.7), 3);
   float density = smoothstep(0.3, 0.8, n * 0.65 + n2 * 0.5);
+  density = min(1.0, density + ring * uRingDensityBoost);
   float y = vWorld.y;
   float profile = smoothstep(0.0, 0.7, y) * exp(-max(y - 0.7, 0.0) * uFalloff);
   float edge = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x))
@@ -104,7 +125,7 @@ void main() {
   float nearFade = smoothstep(uNearFade * 0.5, uNearFade, vViewDepth);
   float a = uMaxAlpha * density * profile * edge * nearFade;
   a = clamp(a + dither255(gl_FragCoord.xy) * step(0.0005, a), 0.0, uMaxAlpha);
-  gl_FragColor = vec4(uTint, a);
+  gl_FragColor = vec4(mix(uTint, uSpectral, ring * uRingTintMax), a);
   #include <colorspace_fragment>
   gl_FragColor.rgb += dither255(gl_FragCoord.xy + 17.0);
 }
