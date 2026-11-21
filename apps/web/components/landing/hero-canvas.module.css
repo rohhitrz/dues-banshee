@@ -1,0 +1,18 @@
+/* Live hero canvas (landing-hero-3d). Sits above the Lite_Hero fog and candle (z 0, later in the DOM),
+   below the scrim (z 1) and the copy (z 2). Fades in only after the first rendered frame. */
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 600ms ease;
+  pointer-events: none;
+}
+
+.visible {
+  opacity: 1;
+}

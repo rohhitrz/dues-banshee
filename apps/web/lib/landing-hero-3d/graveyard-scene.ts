@@ -1,0 +1,565 @@
+/**
+ * The /landing hero graveyard scene (landing-hero-3d, Requirement 5).
+ *
+ * Static composition (task 1.5): sky + moon, moon rays, 3 far and 2 near fog
+ * planes, ground, InstancedMesh graves, trees, fence, gate, the Banshee's rise,
+ * candle glow, hero tombstone, the Banshee SDF quad and her eye glow. No
+ * lights, no shadows, no textures: every material is Basic or Shader.
+ *
+ * Render order (Requirement 5.11, design.md "Opaque pass first"):
+ *   sky -1 (opaque pass, no depth) → graves/ground/props 0 (opaque) →
+ *   moon rays 1 → far fog 2 → candle 3 → Banshee + eye glow 4 → near fog 5.
+ *
+ * `update` copies HeroFrame values into uniforms only (no allocation). In task
+ * 1.5 the Stage passes IDLE_FRAME; transforms (treadmill, sway, bob, turn) are
+ * wired in task 2.
+ */
+import {
+  AdditiveBlending,
+  BackSide,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Euler,
+  ExtrudeGeometry,
+  FogExp2,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Quaternion,
+  Scene,
+  ShaderMaterial,
+  Shape,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  type Material,
+} from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { PALETTE, type Art } from "./art";
+import { bansheeAnchor, mulberry32, type Layout } from "./placement";
+import type { HeroFrame } from "./timeline";
+import { BANSHEE_FRAGMENT, BANSHEE_VERTEX } from "./shaders/banshee";
+import { FOG_PLANE_FRAGMENT, FOG_PLANE_VERTEX, patchHeightFog } from "./shaders/fog";
+import {
+  GLOW_FRAGMENT,
+  GLOW_VERTEX,
+  GROUND_FRAGMENT,
+  GROUND_VERTEX,
+  HERO_TOMBSTONE_FRAGMENT,
+  HERO_TOMBSTONE_VERTEX,
+} from "./shaders/props";
+import { RAYS_FRAGMENT, RAYS_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from "./shaders/sky";
+
+export interface GraveyardScene {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  /** Uniforms + transforms only, no allocation. */
+  update(frame: HeroFrame): void;
+  resize(aspect: number): void;
+  dispose(): void;
+}
+
+const DEG = Math.PI / 180;
+const UP = new Vector3(0, 1, 0);
+
+/** Unit tombstone: 0.6 m wide, arched top at y = 1, 0.14 m deep, base at y = 0. */
+function tombstoneGeometry(): BufferGeometry {
+  const s = new Shape();
+  s.moveTo(-0.3, 0);
+  s.lineTo(0.3, 0);
+  s.lineTo(0.3, 0.7);
+  s.absarc(0, 0.7, 0.3, 0, Math.PI, false);
+  s.lineTo(-0.3, 0);
+  const g = new ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: false, curveSegments: 6 });
+  g.translate(0, 0, -0.07);
+  return g;
+}
+
+/** Vertex colours for the graves: top and moon-side faces lifted (moon is behind, upper right). */
+function addStoneVertexColors(g: BufferGeometry, art: Art): void {
+  const normal = g.getAttribute("normal");
+  const colors = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i += 1) {
+    const ny = normal.getY(i);
+    const nx = normal.getX(i);
+    let f = 1;
+    if (ny > 0.3) f = art.graveTopLift;
+    else if (nx > 0.5) f = art.graveSideLift;
+    colors[i * 3] = f;
+    colors[i * 3 + 1] = f;
+    colors[i * 3 + 2] = f;
+  }
+  g.setAttribute("color", new BufferAttribute(colors, 3));
+}
+
+/** Bare tree from thin open cylinders; branches seeded per tree. */
+function treeGeometry(x: number, z: number, height: number, seed: number): BufferGeometry[] {
+  const rng = mulberry32(seed);
+  const parts: BufferGeometry[] = [];
+  const q = new Quaternion();
+  const addBranch = (base: Vector3, dir: Vector3, length: number, radius: number, depth: number): void => {
+    const c = new CylinderGeometry(radius * 0.55, radius, length, 4, 1, true);
+    c.translate(0, length / 2, 0);
+    q.setFromUnitVectors(UP, dir);
+    c.applyQuaternion(q);
+    c.translate(base.x, base.y, base.z);
+    parts.push(c);
+    if (depth <= 0) return;
+    const children = 2 + Math.floor(rng() * 2);
+    for (let i = 0; i < children; i += 1) {
+      const along = 0.55 + rng() * 0.45;
+      const start = base.clone().addScaledVector(dir, length * along);
+      const spread = (25 + rng() * 25) * DEG;
+      const around = rng() * Math.PI * 2;
+      const perp = new Vector3(Math.cos(around), 0, Math.sin(around)).cross(dir).normalize();
+      if (perp.lengthSq() < 1e-6) perp.set(1, 0, 0);
+      const childDir = dir.clone().applyAxisAngle(perp, spread);
+      childDir.y = Math.max(childDir.y, 0.15);
+      childDir.normalize();
+      addBranch(start, childDir, length * (0.55 + rng() * 0.2), radius * 0.6, depth - 1);
+    }
+  };
+  const lean = new Vector3((rng() - 0.5) * 0.25, 1, (rng() - 0.5) * 0.15).normalize();
+  addBranch(new Vector3(x, -0.1, z), lean, height * 0.45, 0.09 + height * 0.015, 3);
+  return parts;
+}
+
+function fenceGeometry(layout: Layout, art: Art): BufferGeometry[] {
+  const parts: BufferGeometry[] = [];
+  const h = art.fence.height;
+  for (const run of layout.fence) {
+    const len = run.x1 - run.x0;
+    const posts = Math.max(2, Math.round(len / 0.32));
+    for (let i = 0; i <= posts; i += 1) {
+      const x = run.x0 + (len * i) / posts;
+      const post = new BoxGeometry(0.03, h, 0.03);
+      post.translate(x, h / 2, run.z);
+      parts.push(post);
+      const tip = new ConeGeometry(0.03, 0.09, 4);
+      tip.translate(x, h + 0.045, run.z);
+      parts.push(tip);
+    }
+    for (const y of [0.18, h - 0.14]) {
+      const rail = new BoxGeometry(len, 0.03, 0.03);
+      rail.translate(run.x0 + len / 2, y, run.z);
+      parts.push(rail);
+    }
+  }
+  return parts;
+}
+
+function gateGeometry(layout: Layout, art: Art): BufferGeometry[] {
+  const parts: BufferGeometry[] = [];
+  const { x, z } = layout.gate;
+  const half = art.gate.width / 2;
+  const pillarH = art.gate.height - 0.4;
+  for (const px of [x - half, x + half]) {
+    const pillar = new BoxGeometry(0.4, pillarH, 0.4);
+    pillar.translate(px, pillarH / 2, z);
+    parts.push(pillar);
+    const cap = new BoxGeometry(0.5, 0.12, 0.5);
+    cap.translate(px, pillarH + 0.06, z);
+    parts.push(cap);
+    const finial = new ConeGeometry(0.22, 0.28, 4);
+    finial.rotateY(Math.PI / 4);
+    finial.translate(px, pillarH + 0.26, z);
+    parts.push(finial);
+  }
+  const inner = half - 0.2;
+  const archBase = art.gate.height - inner;
+  const arch = new TorusGeometry(inner, 0.035, 3, 12, Math.PI);
+  arch.translate(x, archBase, z);
+  parts.push(arch);
+  const barTop = archBase + 0.05;
+  const bars = Math.round((inner * 2) / 0.15);
+  for (let i = 1; i < bars; i += 1) {
+    const bx = x - inner + (inner * 2 * i) / bars;
+    const bar = new BoxGeometry(0.022, barTop, 0.022);
+    bar.translate(bx, barTop / 2, z);
+    parts.push(bar);
+  }
+  for (const y of [0.3, barTop - 0.25]) {
+    const rail = new BoxGeometry(inner * 2, 0.03, 0.03);
+    rail.translate(x, y, z);
+    parts.push(rail);
+  }
+  return parts;
+}
+
+/** 4 moon-ray quads in screen fractions, merged; every vertex at screen x ≥ brightMinScreenX. */
+function moonRaysGeometry(art: Art): BufferGeometry {
+  const SEGMENTS = 8;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const minX = art.brightMinScreenX;
+  const count = Math.min(art.moonRayCount, art.moonRayBaseX.length, art.moonRayBaseHalfWidth.length);
+  for (let r = 0; r < count; r += 1) {
+    const baseX = art.moonRayBaseX[r] ?? art.moonScreen.x;
+    const baseHw = art.moonRayBaseHalfWidth[r] ?? 0.05;
+    const seed = (r + 1) / (count + 1);
+    const first = positions.length / 3;
+    for (let s = 0; s <= SEGMENTS; s += 1) {
+      const v = s / SEGMENTS;
+      const cx = art.moonScreen.x + (baseX - art.moonScreen.x) * v;
+      const cy = art.moonScreen.y + (art.moonRayBaseY - art.moonScreen.y) * v;
+      const hw = art.moonRayApexHalfWidth + (baseHw - art.moonRayApexHalfWidth) * v;
+      positions.push(Math.max(minX, cx - hw), cy, seed, Math.max(minX, cx + hw), cy, seed);
+      uvs.push(0, v, 1, v);
+    }
+    for (let s = 0; s < SEGMENTS; s += 1) {
+      const a = first + s * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2));
+  g.setIndex(indices);
+  return g;
+}
+
+export function buildGraveyardScene(layout: Layout, art: Art): GraveyardScene {
+  const geometries: BufferGeometry[] = [];
+  const materials: Material[] = [];
+  const track = <G extends BufferGeometry>(g: G): G => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <M extends Material>(m: M): M => {
+    materials.push(m);
+    return m;
+  };
+  /** Merges parts into one geometry and disposes the parts. */
+  const merged = (parts: BufferGeometry[]): BufferGeometry => {
+    const g = mergeGeometries(parts, false);
+    for (const p of parts) p.dispose();
+    if (!g) throw new Error("landing-hero-3d: geometry merge failed");
+    return track(g);
+  };
+
+  // ── Palette (linear) and derived colours ────────────────────────────────
+  const night = new Color(PALETTE.night);
+  const nightDeep = new Color(PALETTE.nightDeep);
+  const bone = new Color(PALETTE.bone);
+  const spectral = new Color(PALETTE.spectral);
+  const ember = new Color(PALETTE.ember);
+  const moonlight = new Color(PALETTE.moonlight);
+  const fogColor = night.clone().lerp(moonlight, art.fogMoonMix);
+
+  const scene = new Scene();
+  scene.fog = new FogExp2(fogColor.getHex(), art.fogDensity);
+
+  const camera = new PerspectiveCamera(art.vFovDeg, 16 / 9, 0.1, art.cameraFar);
+  camera.position.set(art.camera.x, art.camera.y, art.camera.z);
+  camera.rotation.set(art.camera.pitchDeg * DEG, 0, 0);
+  camera.updateMatrixWorld();
+
+  const moonDir = new Vector3(0, 0.3, -1).normalize();
+  const drift = new Vector2(0, 0);
+
+  // ── Sky (-1) ────────────────────────────────────────────────────────────
+  const skyMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: SKY_VERTEX,
+      fragmentShader: SKY_FRAGMENT,
+      side: BackSide,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uZenith: { value: nightDeep.clone() },
+        uHorizon: { value: fogColor.clone() },
+        uCloudDark: { value: night.clone() },
+        uCloudLit: { value: night.clone().lerp(moonlight, 0.12) },
+        uMoonlight: { value: moonlight.clone() },
+        uMoonDir: { value: moonDir },
+        uMoonR: { value: art.moonRadiusDeg * DEG },
+        uHaloR: { value: art.moonHaloRadiusDeg * DEG },
+        uHaloStrength: { value: art.moonHaloStrength },
+        uCloudCover: { value: art.cloudCover },
+        uDrift: { value: drift },
+      },
+    }),
+  );
+  const sky = new Mesh(track(new SphereGeometry(art.skyRadius, 32, 16)), skyMat);
+  sky.position.copy(camera.position);
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+  scene.add(sky);
+
+  // ── Moon rays (1) ───────────────────────────────────────────────────────
+  const raysMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: RAYS_VERTEX,
+      fragmentShader: RAYS_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: {
+        uMoonlight: { value: moonlight.clone() },
+        uMaxAlpha: { value: art.moonRayMaxAlpha },
+        uDriftScalar: { value: 0 },
+      },
+    }),
+  );
+  const rays = new Mesh(track(moonRaysGeometry(art)), raysMat);
+  rays.renderOrder = 1;
+  rays.frustumCulled = false;
+  scene.add(rays);
+
+  // ── Fog planes: far (2) and near (5) ────────────────────────────────────
+  const tanHalf = Math.tan((art.vFovDeg * DEG) / 2);
+  const fogTint = fogColor.clone().lerp(moonlight, art.fogPlaneMoonMix);
+  const fogPlaneUniforms: { uDrift: { value: Vector2 } }[] = [];
+  const addFogPlane = (depth: number, order: number, index: number): void => {
+    const width = 2 * depth * tanHalf * art.maxAspect * 1.25;
+    const height = art.fogPlaneYMax - art.fogPlaneYMin;
+    const uniforms = {
+      uTint: { value: fogTint.clone() },
+      uMaxAlpha: { value: art.fogLayerMaxAlpha },
+      uNoiseScale: { value: art.fogPlaneNoiseScale },
+      uFalloff: { value: art.fogPlaneFalloff },
+      uNearFade: { value: art.fogNearFade },
+      uSeedOffset: { value: new Vector2(index * 13.7, index * 5.3) },
+      uDrift: { value: new Vector2(0, 0) },
+    };
+    fogPlaneUniforms.push(uniforms);
+    const mat = trackMat(
+      new ShaderMaterial({
+        vertexShader: FOG_PLANE_VERTEX,
+        fragmentShader: FOG_PLANE_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        uniforms,
+      }),
+    );
+    const plane = new Mesh(track(new PlaneGeometry(width, height)), mat);
+    plane.position.set(art.camera.x, (art.fogPlaneYMin + art.fogPlaneYMax) / 2, art.camera.z - depth);
+    plane.rotation.x = art.camera.pitchDeg * DEG; // faces the camera
+    plane.renderOrder = order;
+    scene.add(plane);
+  };
+  art.fogFarDepths.forEach((d, i) => addFogPlane(d, 2, i));
+  art.fogNearDepths.forEach((d, i) => addFogPlane(d, 5, i + art.fogFarDepths.length));
+
+  // ── Ground (0) ──────────────────────────────────────────────────────────
+  const groundUniforms = {
+    uDark: { value: nightDeep.clone() },
+    uLight: { value: night.clone().lerp(moonlight, art.groundMoonMix) },
+    uFogColor: { value: fogColor.clone() },
+    uFogDensity: { value: art.fogDensity },
+    uTreadmillZ: { value: 0 },
+  };
+  const groundMat = trackMat(
+    new ShaderMaterial({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, uniforms: groundUniforms }),
+  );
+  const groundGeo = track(new PlaneGeometry(art.groundSize, art.groundSize));
+  groundGeo.rotateX(-Math.PI / 2);
+  const ground = new Mesh(groundGeo, groundMat);
+  ground.position.set(0, 0, art.camera.z - art.groundSize / 2 + 10);
+  scene.add(ground);
+
+  // ── Graves (0): one InstancedMesh ───────────────────────────────────────
+  const stoneGeo = track(tombstoneGeometry());
+  const graveGeo = track(stoneGeo.clone());
+  addStoneVertexColors(graveGeo, art);
+  const graveMat = trackMat(
+    new MeshBasicMaterial({
+      color: nightDeep.clone().lerp(bone, art.graveBoneMix),
+      vertexColors: true,
+      dithering: true,
+    }),
+  );
+  patchHeightFog(graveMat);
+  const graves = new InstancedMesh(graveGeo, graveMat, Math.max(1, layout.graves.length));
+  graves.count = layout.graves.length;
+  {
+    const m = new Matrix4();
+    const pos = new Vector3();
+    const rot = new Quaternion();
+    const scl = new Vector3();
+    const e = new Euler();
+    layout.graves.forEach((g, i) => {
+      const widthScale = 0.8 + 0.5 * ((g.height - art.graveHeight.min) / (art.graveHeight.max - art.graveHeight.min));
+      pos.set(g.x, -0.04, g.z);
+      e.set(g.tiltRad * 0.5, g.yawRad, g.tiltRad);
+      rot.setFromEuler(e);
+      scl.set(widthScale, g.height, widthScale);
+      graves.setMatrixAt(i, m.compose(pos, rot, scl));
+    });
+    graves.instanceMatrix.needsUpdate = true;
+  }
+  graves.frustumCulled = false;
+  scene.add(graves);
+
+  // ── Hero tombstone (0): bone, no flare yet ──────────────────────────────
+  const heroMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: HERO_TOMBSTONE_VERTEX,
+      fragmentShader: HERO_TOMBSTONE_FRAGMENT,
+      uniforms: {
+        uBone: { value: bone.clone() },
+        uMoonDirW: { value: moonDir },
+        uFogColor: { value: fogColor.clone() },
+        uFogDensity: { value: art.fogDensity },
+      },
+    }),
+  );
+  const heroTombstone = new Mesh(stoneGeo, heroMat);
+  heroTombstone.position.set(layout.heroTombstone.x, -0.03, layout.heroTombstone.z);
+  heroTombstone.scale.set(1.1, art.heroTombstoneHeight, 1.1);
+  heroTombstone.rotation.y = Math.atan2(art.camera.x - layout.heroTombstone.x, art.camera.z - layout.heroTombstone.z);
+  scene.add(heroTombstone);
+
+  // ── Silhouettes (0): trees, fence, gate, the Banshee's rise ─────────────
+  const silhouetteMat = trackMat(new MeshBasicMaterial({ color: nightDeep.clone(), dithering: true }));
+  patchHeightFog(silhouetteMat);
+  const treeParts = layout.trees.flatMap((t, i) => treeGeometry(t.x, t.z, t.height, art.seed * 31 + i * 7919));
+  if (treeParts.length > 0) scene.add(new Mesh(merged(treeParts), silhouetteMat));
+  scene.add(new Mesh(merged(fenceGeometry(layout, art)), silhouetteMat));
+  scene.add(new Mesh(merged(gateGeometry(layout, art)), silhouetteMat));
+
+  const riseMat = trackMat(new MeshBasicMaterial({ color: nightDeep.clone().lerp(night, 0.5), dithering: true }));
+  patchHeightFog(riseMat);
+  const riseGeo = track(new SphereGeometry(1, 16, 4, 0, Math.PI * 2, 0, Math.PI / 2));
+  const rise = new Mesh(riseGeo, riseMat);
+  rise.scale.set(art.rise.radius, art.rise.height, art.rise.radius);
+  scene.add(rise);
+
+  // ── Candle glow (3) ─────────────────────────────────────────────────────
+  const glowGeo = track(new PlaneGeometry(1, 1));
+  const candleMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: GLOW_VERTEX,
+      fragmentShader: GLOW_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: {
+        uColor: { value: ember.clone().lerp(moonlight, 0.35) },
+        uCoreColor: { value: moonlight.clone() },
+        uIntensity: { value: art.candleStrength },
+        uCore: { value: 1 },
+        uStretch: { value: new Vector2(1, 1) },
+      },
+    }),
+  );
+  const candle = new Mesh(glowGeo, candleMat);
+  const candlePos = new Vector3(layout.gate.x + art.candle.dx, art.candle.y, layout.gate.z + 0.35);
+  candle.position.copy(candlePos);
+  candle.scale.setScalar(art.candle.size);
+  candle.rotation.y = Math.atan2(art.camera.x - candlePos.x, art.camera.z - candlePos.z);
+  candle.renderOrder = 3;
+  scene.add(candle);
+
+  // ── Banshee (4) and eye glow (4) ────────────────────────────────────────
+  const bansheeH = art.bansheeHeightFrac * 2 * tanHalf * art.bansheeDepth;
+  const bansheeW = bansheeH * art.bansheeQuadAspect;
+  const bansheeGeo = track(new PlaneGeometry(bansheeW, bansheeH));
+  bansheeGeo.translate(0, bansheeH / 2, 0);
+  const moonDir2D = new Vector2(0.35, 0.94).normalize();
+  const bansheeUniforms = {
+    uFill: { value: nightDeep.clone() },
+    uMoonlight: { value: moonlight.clone() },
+    uSpectral: { value: spectral.clone() },
+    uMoonDir2D: { value: moonDir2D },
+    uQuadAspect: { value: art.bansheeQuadAspect },
+    uRimWidth: { value: art.rimWidth },
+    uRimStrength: { value: art.bansheeRimStrength },
+    uWarpTop: { value: art.warpTop },
+    uWarpHem: { value: art.warpHem },
+    uHemFrac: { value: art.hemDissolveFrac },
+    uEye: { value: art.eyeIdle as number },
+    uWarpOffset: { value: new Vector2(0, 0) },
+  };
+  const bansheeMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: BANSHEE_VERTEX,
+      fragmentShader: BANSHEE_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      uniforms: bansheeUniforms,
+    }),
+  );
+  const banshee = new Mesh(bansheeGeo, bansheeMat);
+  banshee.renderOrder = 4;
+  banshee.frustumCulled = false;
+  scene.add(banshee);
+
+  const eyeUniforms = {
+    uColor: { value: spectral.clone() },
+    uCoreColor: { value: spectral.clone() },
+    uIntensity: { value: (art.eyeIdle * art.eyeGlowStrength) as number },
+    uCore: { value: 0 },
+    uStretch: { value: new Vector2(1, 1) },
+  };
+  const eyeMat = trackMat(
+    new ShaderMaterial({
+      vertexShader: GLOW_VERTEX,
+      fragmentShader: GLOW_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: eyeUniforms,
+    }),
+  );
+  const eyeGlow = new Mesh(glowGeo, eyeMat);
+  eyeGlow.scale.set(art.eyeGlowSize.w, art.eyeGlowSize.h, 1);
+  eyeGlow.position.set(0, bansheeH * 0.808, 0.02);
+  eyeGlow.renderOrder = 4;
+  eyeGlow.frustumCulled = false;
+  banshee.add(eyeGlow);
+
+  // ── Resize: re-anchor the Banshee, her rise and the moon ────────────────
+  const ndc = new Vector3();
+  const screenA = new Vector3();
+  const resize = (aspect: number): void => {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+
+    const anchor = bansheeAnchor(aspect);
+    banshee.position.set(anchor.x, anchor.y, anchor.z);
+    banshee.rotation.set(0, Math.atan2(camera.position.x - anchor.x, camera.position.z - anchor.z), 0);
+    rise.position.set(anchor.x, 0, anchor.z);
+
+    ndc.set(art.moonScreen.x * 2 - 1, art.moonScreen.y * 2 - 1, 0.5).unproject(camera);
+    moonDir.copy(ndc).sub(camera.position).normalize();
+
+    // Moon direction on screen relative to the Banshee's centre, for the rim.
+    screenA.set(anchor.x, anchor.y + bansheeH * 0.6, anchor.z).project(camera);
+    const dx = (art.moonScreen.x * 2 - 1 - screenA.x) * aspect;
+    const dy = art.moonScreen.y * 2 - 1 - screenA.y;
+    if (Math.hypot(dx, dy) > 0.04) moonDir2D.set(dx, dy).normalize();
+    else moonDir2D.set(0.35, 0.94).normalize();
+  };
+  resize(16 / 9);
+
+  const update = (frame: HeroFrame): void => {
+    const r = art.noiseDriftRadius;
+    drift.set(r * Math.cos(frame.driftAngle), r * Math.sin(frame.driftAngle));
+    for (const u of fogPlaneUniforms) u.uDrift.value.copy(drift);
+    bansheeUniforms.uEye.value = frame.eye;
+    eyeUniforms.uIntensity.value = frame.eye * art.eyeGlowStrength;
+  };
+
+  let disposed = false;
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    for (const g of geometries) g.dispose();
+    for (const m of materials) m.dispose();
+    graves.dispose();
+    scene.clear();
+  };
+
+  return { scene, camera, update, resize, dispose };
+}

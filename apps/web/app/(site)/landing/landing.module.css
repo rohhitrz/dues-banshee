@@ -99,10 +99,47 @@
   isolation: isolate;
 }
 
-/* Keep the copy above the decorative layers. */
-.hero > *:not(.fog):not(.candle) {
+/* Copy above the canvas (z 0) and the scrim (z 1). */
+.heroTitle,
+.heroSub,
+.hero .cta {
   position: relative;
+  z-index: 2;
+}
+
+/* Readability scrim behind the copy, >= 768 px only (landing-hero-3d, Requirement 1.6). */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   z-index: 1;
+  display: none;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 8, 11, 0.75) 0%,
+    rgba(7, 8, 11, 0.75) 40%,
+    rgba(7, 8, 11, 0) 62%
+  );
+}
+
+/* Full-bleed, vertically centred hero; copy left-aligned in the left half of the 1180 px column.
+   Applies whether or not the live render runs, so the canvas fade-in causes no layout shift. */
+@media (min-width: 768px) {
+  .hero {
+    max-width: none;
+    padding-inline: max(clamp(20px, 5vw, 48px), calc((100% - 1180px) / 2));
+    min-height: min(92svh, 900px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .hero::after {
+    display: block;
+  }
 }
 
 .heroTitle {
@@ -124,6 +161,17 @@
   font-size: clamp(1rem, 0.95rem + 0.4vw, 1.1875rem);
   line-height: 1.6;
   color: #c9c4b7;
+}
+
+/* >= 768 px: keep the copy in the left half of the column (after the base caps, so it wins). */
+@media (min-width: 768px) {
+  .heroTitle {
+    max-width: min(820px, 50%);
+  }
+
+  .heroSub {
+    max-width: min(560px, 50%);
+  }
 }
 
 .cta {

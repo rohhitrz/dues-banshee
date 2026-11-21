@@ -11,38 +11,38 @@ Fixes made after checkpoint feedback are separate commits. If the hero is not ap
 
 ## Tasks
 
-- [ ] 1. Runtime, gate and the static composition
-  - [ ] 1.1 Add the three.js dependencies
+- [~] 1. Runtime, gate and the static composition
+  - [x] 1.1 Add the three.js dependencies
     - `pnpm --filter web add three@0.187.0 --save-exact --ignore-scripts` and `pnpm --filter web add -D @types/three@0.187.0 --save-exact --ignore-scripts`.
     - Check that `apps/web/package.json` shows the exact versions, that no other package was added, and that `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` is unchanged.
     - _Requirements: 8.1_
-  - [ ] 1.2 Implement the three-free modules `gate.ts`, `freeze.ts` and `art.ts` in `apps/web/lib/landing-hero-3d/`
+  - [x] 1.2 Implement the three-free modules `gate.ts`, `freeze.ts` and `art.ts` in `apps/web/lib/landing-hero-3d/`
     - `gate.ts`: `GateInput`, `MIN_LIVE_WIDTH = 768`, `shouldRenderLive`, `detectWebGL2` (probe a `webgl2` context, free it with `WEBGL_lose_context`, false on any throw), as in design.md.
     - `freeze.ts`: `parseHeroT(search, isProduction)`, which returns null in production, when the parameter is missing, when the value is not finite, or when it is outside `[0, 1]`. A value of 1 maps to 0.
     - `art.ts`: `PALETTE` (the six Palette hex values, the only hex literals in the new code) and `ART` with the starting values of design.md (seed, fog, moon screen position, Banshee screen x and height fraction 0.35–0.45, aspect range, FOV, rim width, eye 0.4 / 2.0, bob 0.03 m and 7 cycles per loop, 20° turn, ring, rise 0.5, grave count 20–30, mote counts, field box and zones).
     - These files import nothing except each other. They have no `three`, no Forbidden_Packages and no `₹`.
     - _Requirements: 2.1, 4.1, 4.2, 7.1, 7.2, 7.3, 8.3, 8.4_
-  - [ ] 1.3 Implement Hero_Canvas and the hero layout
+  - [x] 1.3 Implement Hero_Canvas and the hero layout
     - `apps/web/components/landing/HeroCanvas.tsx` (`"use client"`, default export): states `off | loading | live`, `null` while `off` (and so on the server). The gate effect reads `detectWebGL2()`, the `(prefers-reduced-motion: reduce)` and `(min-width: 768px)` media queries and `window.innerWidth`, and re-runs on media `change`. The Stage effect calls `import("@/lib/landing-hero-3d/stage")` with the `cancelled` guard from design.md, `frozenPhase = parseHeroT(window.location.search, process.env.NODE_ENV === "production")`, `onFirstFrame → live`, `onContextLost → off`, and `.catch → off`. The `<canvas>` has `aria-hidden="true"`.
     - `apps/web/components/landing/hero-canvas.module.css`: `.canvas` (absolute, `inset: 0`, z-index 0, opacity 0, `transition: opacity 600ms ease`, `pointer-events: none`) and `.visible { opacity: 1 }`. No hex literals.
     - `apps/web/app/(site)/landing/page.tsx`: import `HeroCanvas` and render it inside the Hero after the candle `<div>`. Change nothing else.
     - `apps/web/app/(site)/landing/landing.module.css`: the Hero CSS of design.md. Replace `.hero > *:not(.fog):not(.candle)` with the `.heroTitle, .heroSub, .hero .cta` z-index rule. Add the `.hero::after` scrim (0.75 to 40 %, 0 by 62 %) and the ≥ 768 px block (full-bleed `max-width: none`, column `padding-inline`, `min-height: min(92svh, 900px)`, flex column centred with `align-items: flex-start`, text capped at 50 % of the column). Below 768 px nothing changes.
     - Run `landing-page.test.tsx`, `landing-isolation.test.ts`, `money-lint.test.ts` and `seo.test.ts`. They must pass without edits.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.2, 2.3, 2.4, 3.1, 3.6, 3.8, 3.9, 7.1, 7.2, 7.3_
-  - [ ] 1.4 Implement the Stage in `apps/web/lib/landing-hero-3d/stage.ts`
+  - [x] 1.4 Implement the Stage in `apps/web/lib/landing-hero-3d/stage.ts`
     - `createStage(opts): Promise<Stage>` as in design.md. Renderer settings, `compileAsync`, first frame, then `onFirstFrame()`. ResizeObserver → `setSize(w, h, false)`, camera aspect, `scene.resize`. IntersectionObserver plus `visibilitychange` → `setAnimationLoop(tick | null)`. Clock `t += min(dt, 0.1)`. Pixel ratio capped at 1.5 and dropped once to 1.0 when the 60-frame average exceeds 20 ms. `webglcontextlost` → stop and `onContextLost()`. A throw in `tick` → stop, dispose, `onContextLost()`.
     - `dispose()` is idempotent: it stops the loop, disconnects the observers, removes the listeners, calls `scene.dispose()` and `renderer.dispose()`. If `createStage` fails part-way, it disposes what it built and rethrows.
     - Add a `timeline.ts` stub exporting `LOOP_SECONDS`, `loopPhase`, `HeroFrame` and an `IDLE_FRAME`. In this task the Stage always passes `IDLE_FRAME`, so nothing moves.
     - In dev only, log `renderer.info.render.calls` and `renderer.info.render.triangles` once after the first frame.
     - _Requirements: 1.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8_
-  - [ ] 1.5 Implement Placement and the static scene
+  - [x] 1.5 Implement Placement and the static scene
     - `placement.ts`: `layoutGraveyard(seed)` (mulberry32, rejection sampling against the path strip and the Banshee screen band for aspects 1.2–2.6 over 32 treadmill samples) and `bansheeAnchor(aspect)`, as in design.md. It stays three-free.
     - `shaders/common.ts` (hash, 1/255 dither), `shaders/noise.ts` (new value-noise fbm, nothing copied from meridian), `shaders/sky.ts`, `shaders/fog.ts`, `shaders/banshee.ts`.
     - `graveyard-scene.ts`: `buildGraveyardScene(layout, ART)` with `update`, `resize` and `dispose`. Build the sky (back-side sphere, gradient, 4-octave clouds, moon disc and halo upper right, `renderOrder -1`, `depthTest`/`depthWrite` false), the 4 merged moon-ray quads (screen x ≥ 0.5), 3 far and 2 near fog planes (alpha ≤ 0.12, UV-edge and near-camera fade), the ground and graves (InstancedMesh) with `patchHeightFog`, the trees, fence and gate silhouettes, the candle glow sprite, the Hero_Tombstone (bone, no flare yet), the Banshee SDF quad (hood, head, shoulders, train, hem dissolve, moonlight rim, void hood, two spectral eye slits at idle 0.4) and the eye glow sprite. Set render orders as in design.md. Use no lights and no shadows.
     - Keep every bright element (moon, rays, rim, eyes, Hero_Tombstone, candle glow) at screen x ≥ 0.5.
     - The scene contains nothing from the Avoid list in Requirement 4.3.
     - _Requirements: 4.1, 4.2, 4.3, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.10, 5.11, 5.12, 5.13, 8.2, 8.3, 8.4, 8.5_
-  - [ ] 1.6 Verify and commit
+  - [-] 1.6 Verify and commit
     - Run `pnpm --filter web test`, the web typecheck and `pnpm --filter web build`. All must be green, with no edits to existing tests.
     - Check by hand with `pnpm --filter web dev`: `/landing` at 375 px shows the Lite_Hero unchanged. With OS reduced motion on there is no canvas. At ≥ 768 px the hero is full-bleed and vertically centred, and the text does not move when the canvas fades in.
     - Commit (for example `feat(web): add landing hero 3D runtime and static graveyard`).

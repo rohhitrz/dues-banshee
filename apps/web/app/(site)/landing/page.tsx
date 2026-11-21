@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LADDER_STEPS, formatINR } from "@dues-banshee/engine";
+import HeroCanvas from "@/components/landing/HeroCanvas";
 import {
   CA_COPY,
   CREW_COPY,
@@ -44,6 +45,7 @@ export default function LandingPage() {
       <section aria-label="Hero" className={`${styles.section} ${styles.hero}`}>
         <div className={styles.fog} aria-hidden="true" />
         <div className={styles.candle} aria-hidden="true" />
+        <HeroCanvas />
         <h1 className={styles.heroTitle}>{HERO.title}</h1>
         <p className={styles.heroSub}>{HERO.subline}</p>
         <a className={styles.cta} href={HERO.cta.href}>
