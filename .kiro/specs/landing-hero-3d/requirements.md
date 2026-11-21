@@ -50,7 +50,7 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 1. THE Hero SHALL keep the h1 "They forgot your invoice. The taxman won't.", the sub-line and the "Enter the demo" CTA to `/signin` with today's copy, DOM order and links.
 2. WHILE the viewport is at least 768 px wide, THE Hero SHALL place the h1, sub-line and CTA left-aligned in the left half.
 3. THE Hero SHALL keep the Lite_Hero fog and candle decoration underneath Hero_Canvas.
-4. WHILE no live render has finished its first frame, THE Hero SHALL look identical to the Lite_Hero.
+4. WHILE no live render has finished its first frame, THE Hero SHALL show the Lite_Hero fog and candle decoration with the layout of Requirement 1.2 (on viewports ≥ 768 px the text is left-aligned in the left half whether or not the live render runs), so that the canvas fading in causes no layout shift.
 5. WHEN the Stage has run `renderer.compileAsync` and rendered the first frame, THE Hero_Canvas SHALL fade the canvas in from opacity 0 to 1 over 600 ms.
 6. THE Hero SHALL put a dark gradient behind the h1, sub-line and CTA so that each keeps a contrast ratio of at least 4.5:1 against every rendered frame.
 7. THE Landing_Page sections other than the Hero, every other route, `/` and `apps/web/proxy.ts` SHALL stay unchanged.
@@ -168,6 +168,6 @@ Kill rule: if the checkpoints are not green and the hero does not look good by S
 
 1. THE work SHALL proceed in three tasks: (1) runtime, Live_Gate and the static composition with no motion; (2) motion, motes and the Signature_Moment; (3) tests and Playwright.
 2. WHEN task 1 is done, THE work SHALL stop for checkpoint 1: screenshots at `heroT=0.3`, sent to Claude before task 2 starts.
-3. WHEN task 2 is done, THE work SHALL stop for checkpoint 2: screenshots at `heroT` 0, 0.62 and 0.99, sent to Claude before task 3 starts.
+3. WHEN task 2 is done, THE work SHALL stop for checkpoint 2: screenshots at `heroT` 0, 0.62 and 0.99, sent to Claude before task 3 starts, and confirm the loop runs smoothly (about 60 fps, no visible stutter) on Rohit's MacBook Air.
 4. IF the Banshee is not approved at checkpoint 1, THEN THE scene SHALL replace her with eyes in the fog only (two eye slits and a glow behind the gate) and keep the rest.
 5. THE README SHALL gain one line on 23 Nov: the hero's visual direction is inspired by the author's earlier design study; no code is reused.
