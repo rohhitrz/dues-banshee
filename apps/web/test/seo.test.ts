@@ -29,6 +29,9 @@ describe("robots.txt", () => {
     );
   });
 
+  it("allows /sitemap.xml so crawlers can fetch it despite the default deny", () => {
+    expect(rules[0]?.allow).toContain("/sitemap.xml");
+  });
   it("disallows /api/ and everything else (the signed-in routes)", () => {
     expect(rules[0]?.disallow).toEqual(["/api/", "/"]);
   });

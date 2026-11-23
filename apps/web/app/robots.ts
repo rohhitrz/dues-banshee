@@ -9,13 +9,14 @@ import { SITE_URL } from "@/lib/seo/site";
 //   /_next/            CSS, JS and fonts, which crawlers need to render the pages
 //   /icon, /apple-icon the generated icons (served as `/icon-<hash>`, `/apple-icon-<hash>`)
 //   /favicon.ico       the legacy favicon path some crawlers request
+//   /sitemap.xml       the sitemap itself (`Disallow: /` blocked it in the Search Console live test)
 // Not in the proxy matcher: robots.txt must answer 200 signed out.
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/landing", "/signin", "/$", "/_next/", "/icon", "/apple-icon", "/favicon.ico"],
+        allow: ["/landing", "/signin", "/$", "/_next/", "/icon", "/apple-icon", "/favicon.ico", "/sitemap.xml"],
         disallow: ["/api/", "/"],
       },
     ],
