@@ -1,4 +1,6 @@
 # Dues Banshee — Lean Spec (Kiroween 2026)
+> Superseded by `.kiro/steering/roadmap.md`. Owner voice commands were cut on 13 Nov.
+
 
 > An AI collections agent for Indian MSME suppliers. It chases unpaid invoices from buyers and uses Indian payment law as leverage instead of just sending reminders.
 > **Category:** Frankenstein · **Bonus targets:** Best Startup Project, Best Kiro Crew App, Best Demo, Blog, Social Blitz
