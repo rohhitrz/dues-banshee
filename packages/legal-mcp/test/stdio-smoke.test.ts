@@ -66,7 +66,7 @@ describe("stdio smoke: the command from .kiro/settings/mcp.json", () => {
     transport = undefined;
   });
 
-  it("starts, lists the three tools, answers invoice_facts and exits when stdin ends", async () => {
+  it("starts, lists the three tools, answers invoice_facts and exits cleanly (code 0, no signal) within 1500 ms after stdin ends", async () => {
     const { command, args } = readServerEntry();
     const env = getDefaultEnvironment();
     expect(env).not.toHaveProperty("DATABASE_URL");
@@ -98,7 +98,8 @@ describe("stdio smoke: the command from .kiro/settings/mcp.json", () => {
     expect(errors).toEqual([]);
 
     // End only the child's stdin. transport.close() would also send SIGTERM after
-    // 2 s, so exiting within 1.5 s proves the server's own stdin-close shutdown.
+    // 2 s, so exiting within 1.5 s shows a clean exit without that fallback. It does
+    // not show which code path causes the exit.
     const child = childOf(transport);
     const exited = exitsWithin(child, 1_500);
     child.stdin?.end();

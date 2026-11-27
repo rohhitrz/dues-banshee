@@ -6,8 +6,8 @@ const server = createLegalServer();
 await server.connect(new StdioServerTransport());
 console.error("dues-legal: ready");
 
-// StdioServerTransport (SDK 1.32.2) does not exit when stdin closes; without
-// this a closed client session would leave a stray tsx process behind.
+// Backup: with tsx 4.23.15 and SDK 1.32.2 the process already exits when stdin ends;
+// this handler makes that explicit and closes the server first.
 let closing = false;
 const shutdown = (): void => {
   if (closing) return;
