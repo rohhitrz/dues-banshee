@@ -27,7 +27,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
 - **Engine_Invoice**: the Engine `Invoice` built from one Demo_Invoice and the Demo_Supplier by copying fields only (`id` = the invoice number).
 - **Money_Value**: `{ paise, text }` with `text = formatINR(paise, "full")`.
 - **Rule_Token**: a maximal substring of draft text matching `\b(MSMED|IT)-[A-Za-z0-9]+` (so "AUDIT-2" yields no token).
-- **Amount_Token**: a maximal substring of draft text starting with `₹` followed by digits, commas and at most one decimal point with digits after it, plus an optional unit word right after the number (`L`, `lakh`, `lac`, `Cr`, `crore` or `k`, any case, with an optional space before it), for example "₹4.12L" or "₹1.25 crore".
+- **Amount_Token**: a maximal substring of draft text starting with `₹`, then one optional space, then digits, commas and at most one decimal point with digits after it, plus an optional unit word right after the number (`L`, `lakh`, `lakhs`, `lac`, `lacs`, `Cr`, `Crs`, `crore`, `crores` or `k`, any case, with an optional space before it), for example "₹4.12L", "₹1.25 crore", "₹4.12 lakhs" or "₹ 5,200".
 - **Rule_Summaries**: a constant in Legal_MCP that maps each rule ID to a one-line summary of its row in `.kiro/steering/legal-rules.md`.
 - **Legal_Reviewer**: the custom agent `.kiro/agents/legal-reviewer.md`.
 - **Disclaimer**: the exact text "Reminders a supplier sends to its own buyers. Not legal advice."

@@ -64,6 +64,19 @@ describe("check_draft: amounts", () => {
     ]);
   });
 
+  it("reads plural unit words and gives paise null", async () => {
+    const client = await connect();
+    const out = json(await check(client, { text: "Total ₹4.12 lakhs, baaki ₹2 crores." }));
+    expect(out.amounts).toEqual([
+      { as_written: "₹4.12 lakhs", paise: null },
+      { as_written: "₹2 crores", paise: null },
+    ]);
+  });
+  it("captures an amount with a space after ₹", async () => {
+    const client = await connect();
+    const out = json(await check(client, { text: "Interest ₹ 5,200 hai." }));
+    expect(out.amounts).toEqual([{ as_written: "₹ 5,200", paise: null }]);
+  });
   it("leaves a trailing comma out of the token", async () => {
     const client = await connect();
     const out = json(await check(client, { text: "Please pay ₹5,200, due today." }));

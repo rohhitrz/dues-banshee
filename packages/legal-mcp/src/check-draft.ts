@@ -4,10 +4,13 @@ import { invoiceFacts, type Facts } from "./facts";
 /** A rule ID as written in draft text. "AUDIT-2" yields no token. */
 export const RULE_TOKEN = /\b(?:MSMED|IT)-[A-Za-z0-9]+/g;
 
-/** A ₹ amount as written, with an optional unit word ("₹4.12L", "₹1.25 crore"). */
-export const AMOUNT_TOKEN = /₹\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakh|lac|crore|cr|l|k)\b)?/gi;
+/**
+ * A ₹ amount as written, with one optional space after ₹ and an optional unit word
+ * ("₹4.12L", "₹1.25 crore", "₹4.12 lakhs", "₹ 5,200").
+ */
+export const AMOUNT_TOKEN = /₹ ?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakhs?|lacs?|crores?|crs?|l|k)\b)?/gi;
 
-const AMOUNT_NUMBER_PREFIX = /^₹\d+(?:,\d+)*(?:\.\d+)?/;
+const AMOUNT_NUMBER_PREFIX = /^₹ ?\d+(?:,\d+)*(?:\.\d+)?/;
 
 export type CheckInput = { text: string; buyer_name?: string | undefined; today_iso?: string | undefined };
 

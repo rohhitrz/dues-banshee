@@ -137,11 +137,12 @@ Order of checks: `isValidCalendarDate(todayIso)` (else error "today_iso must be 
 
 ```ts
 export const RULE_TOKEN = /\b(?:MSMED|IT)-[A-Za-z0-9]+/g;
-export const AMOUNT_TOKEN = /₹\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakh|lac|crore|cr|l|k)\b)?/gi;
+export const AMOUNT_TOKEN = /₹ ?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakhs?|lacs?|crores?|crs?|l|k)\b)?/gi;
 ```
 
-- `AMOUNT_TOKEN` puts the longer unit words before their prefixes (`lakh` before `l`, `crore` before `cr`). The trailing `\b` stops "₹5,200 interest" or "₹5,200 Last date" from taking a unit. The comma group needs a digit after each comma, so the comma in "₹5,200, due" is not part of the token.
-- A unit is present when the match differs from its numeric prefix (`/^₹\d+(?:,\d+)*(?:\.\d+)?/`). With a unit, `paise` is null. Without one, `paise` is `parseINR(as_written)`, or null when `parseINR` throws.
+- `AMOUNT_TOKEN` puts the longer unit words before their prefixes (`lakhs?` before `l`, `crores?` before `crs?`), and the plural forms ("₹4.12 lakhs", "₹2 crores", "₹3 Crs") are units too. The trailing `\b` stops "₹5,200 interest" or "₹5,200 Last date" from taking a unit. The comma group needs a digit after each comma, so the comma in "₹5,200, due" is not part of the token.
+- One optional space is allowed right after `₹`, so "₹ 5,200" is captured with the space in `as_written`. `parseINR` does not accept that space, so its `paise` is null and the reviewer checks it by hand.
+- A unit is present when the match differs from its numeric prefix (`/^₹ ?\d+(?:,\d+)*(?:\.\d+)?/`). With a unit, `paise` is null. Without one, `paise` is `parseINR(as_written)`, or null when `parseINR` throws.
 - `rule_ids`: distinct `RULE_TOKEN` matches in order of first appearance, split by `(RULE_IDS as readonly string[]).includes`.
 - `facts`: present only when both `buyer_name` and `today_iso` are given. It calls `invoiceFacts`; a failure becomes the whole tool's error. Exactly one of the two given → error "buyer_name and today_iso must be given together".
 - `text` is at most 20,000 characters (zod `.max(20_000)`). Both regexes are linear: no nested quantifiers over overlapping classes.
