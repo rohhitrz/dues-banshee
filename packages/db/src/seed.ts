@@ -31,7 +31,7 @@ export interface SeedOptions {
   readonly demoBuyerWhatsapp?: string;
 }
 /** The demo bank rate (Requirement 11.3): 5.75% from 2026-10-07. */
-const DEMO_BANK_RATE = { valueInt: 575, effectiveFrom: "2026-10-07" } as const;
+export const DEMO_BANK_RATE = { valueInt: 575, effectiveFrom: "2026-10-07" } as const;
 
 export interface DemoInvoice {
   readonly buyerName: string;
