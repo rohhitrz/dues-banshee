@@ -1,3 +1,4 @@
+import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -26,6 +27,26 @@ function isAlive(pid: number): boolean {
   }
 }
 
+/**
+ * The spawned child. The SDK keeps it private; the test needs it to end stdin
+ * on its own, without transport.close() and its SIGTERM fallback after 2 s.
+ */
+function childOf(transport: StdioClientTransport): ChildProcess {
+  const child = (transport as unknown as { _process?: ChildProcess })._process;
+  if (!child) throw new Error("the stdio transport has no child process");
+  return child;
+}
+/** Resolves true if the child exits within timeoutMs, false otherwise. */
+function exitsWithin(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    child.once("exit", () => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
 async function waitUntilGone(pid: number, timeoutMs: number): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -45,7 +66,7 @@ describe("stdio smoke: the command from .kiro/settings/mcp.json", () => {
     transport = undefined;
   });
 
-  it("starts, lists the three tools, answers invoice_facts and exits on close", async () => {
+  it("starts, lists the three tools, answers invoice_facts and exits when stdin ends", async () => {
     const { command, args } = readServerEntry();
     const env = getDefaultEnvironment();
     expect(env).not.toHaveProperty("DATABASE_URL");
@@ -76,8 +97,15 @@ describe("stdio smoke: the command from .kiro/settings/mcp.json", () => {
     // A stray non-JSON line on stdout would be reported through onerror.
     expect(errors).toEqual([]);
 
-    await client.close();
+    // End only the child's stdin. transport.close() would also send SIGTERM after
+    // 2 s, so exiting within 1.5 s proves the server's own stdin-close shutdown.
+    const child = childOf(transport);
+    const exited = exitsWithin(child, 1_500);
+    child.stdin?.end();
+    expect(await exited).toBe(true);
+    expect(child.signalCode).toBeNull();
+    expect(child.exitCode).toBe(0);
     expect(errors).toEqual([]);
-    expect(await waitUntilGone(pid as number, 5_000)).toBe(true);
+    expect(await waitUntilGone(pid as number, 1_000)).toBe(true);
   });
 });
