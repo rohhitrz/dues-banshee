@@ -30,6 +30,8 @@ function isAlive(pid: number): boolean {
 /**
  * The spawned child. The SDK keeps it private; the test needs it to end stdin
  * on its own, without transport.close() and its SIGTERM fallback after 2 s.
+ * This reads the SDK's private `_process` field, which is valid for
+ * @modelcontextprotocol/sdk 1.32.2. Recheck it when the SDK is upgraded.
  */
 function childOf(transport: StdioClientTransport): ChildProcess {
   const child = (transport as unknown as { _process?: ChildProcess })._process;

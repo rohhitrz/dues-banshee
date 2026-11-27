@@ -60,16 +60,20 @@ describe("check_draft properties", () => {
   const BEFORE = fc.constantFrom("", " ", "(", "Rs ", "total: ", "hai ");
   // After the token: whitespace, punctuation, or a Hinglish word after a space. Never a digit or a bare letter.
   const AFTER = fc.constantFrom("", " ", ",", ".", ")", "!", " hai", " ji, due");
-  const UNITS = ["lakh", "lac", "crore", "cr", "l", "k"] as const;
+  const UNITS = ["lakhs", "lakh", "lacs", "lac", "crores", "crore", "crs", "cr", "l", "k"] as const;
   const casedUnit = fc
-    .tuple(fc.constantFrom(...UNITS), fc.array(fc.boolean(), { minLength: 5, maxLength: 5 }))
-    .map(([unit, upper]) =>
-      [...unit].map((ch, i) => (upper[i] ? ch.toUpperCase() : ch)).join(""),
+    .constantFrom(...UNITS)
+    .chain((unit) =>
+      fc
+        .array(fc.boolean(), { minLength: unit.length, maxLength: unit.length })
+        .map((upper) => [...unit].map((ch, i) => (upper[i] ? ch.toUpperCase() : ch)).join("")),
     );
+  // "₹" is the canonical formatINR prefix; "₹ " (one space after ₹) is captured but parseINR rejects it.
+  const PREFIX = fc.constantFrom("₹", "₹ ");
 
   // Feature: legal-mcp, Property 2: Canonical amounts round-trip
   // **Validates: Requirements 3.3**
-  it("reads a canonical formatINR amount back as the same paise, and drops paise when a unit word follows", () => {
+  it("reads a canonical formatINR amount back as the same paise, and drops paise for a spaced ₹ or a unit word", () => {
     fc.assert(
       fc.property(
         fc.nat({ max: Number.MAX_SAFE_INTEGER }),
@@ -77,13 +81,15 @@ describe("check_draft properties", () => {
         AFTER,
         fc.constantFrom("", " "),
         casedUnit,
-        (paise, before, after, space, unit) => {
-          const token = formatINR(paise, "full");
+        PREFIX,
+        (paise, before, after, space, unit, prefix) => {
+          const canonical = formatINR(paise, "full");
+          const token = `${prefix}${canonical.slice("₹".length)}`;
 
           const plain = checkDraft({ text: `${before}${token}${after}` });
           expect(plain.ok).toBe(true);
           if (!plain.ok) return;
-          expect(plain.result.amounts).toEqual([{ as_written: token, paise }]);
+          expect(plain.result.amounts).toEqual([{ as_written: token, paise: prefix === "₹" ? paise : null }]);
 
           const withUnit = checkDraft({ text: `${before}${token}${space}${unit}${after}` });
           expect(withUnit.ok).toBe(true);

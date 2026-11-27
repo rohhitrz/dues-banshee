@@ -148,9 +148,9 @@ export const AMOUNT_TOKEN = /₹ ?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakhs?|lacs?|cr
 - `text` is at most 20,000 characters (zod `.max(20_000)`). Both regexes are linear: no nested quantifiers over overlapping classes.
 
 Known gaps (accepted, out of scope):
-- Amounts written as "Rs." or "INR" (for example "Rs. 5,200", "INR 5200") are not Amount_Tokens, so I check them by hand.
-- A rule ID written with an en dash or a non-breaking hyphen ("MSMED–16", "MSMED‑16") is not a Rule_Token, so it is neither valid nor invalid. The reviewer has to spot it by reading.
-- Any word that starts with `IT-` is a Rule_Token, so "IT-return" is reported as an invalid rule ID. I treat that as a false positive when I read the result.
+- Amounts written as "Rs." or "INR" (for example "Rs. 5,200", "INR 5200") are not Amount_Tokens, so the legal-reviewer finds them in the text and checks them by hand.
+- A rule ID written with an en dash or a non-breaking hyphen ("MSMED–16", "MSMED‑16") is not a Rule_Token, so it is neither valid nor invalid. The legal-reviewer finds it by reading and reports the ID.
+- Any word that starts with `IT-` is a Rule_Token, so "IT-return" is reported as an invalid rule ID. The legal-reviewer ignores it when it is clearly not a citation.
 
 ### `create-server.ts` and `server.ts`
 
