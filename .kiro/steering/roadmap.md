@@ -215,3 +215,29 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 - `owner-voice-commands` (decided 13 Nov).
 - **If late, shrink in this order:** landing Full → Lite, then guardrails down to the citation check only, then debtor-ui actions to the demo path only.
 - **Never cut:** dashboard-ui, escalation-ladder, one voice call (on one laptop if the phone link is flaky), crew-app (thin)
+
+### 9. legal-mcp — risky-lite tier, Supervised, 1 review (post-submission, before 4 Dec)
+
+- **Why:** expose the legal engine to Kiro itself through MCP, so a `legal-reviewer` custom agent checks drafts and copy against engine output and `legal-rules.md` instead of guessing.
+
+- **Package:** `packages/legal-mcp` `@dues-banshee/legal-mcp`), a stdio MCP server using `@modelcontextprotocol/sdk` + zod. Runs locally inside Kiro only. Not deployed and not imported by `apps/web` (the live site and its build must be unaffected).
+
+- **Imports allowed:** `@dues-banshee/engine`; from `@dues-banshee/agent` only the citations module `validateCitations`, `allowedRuleIds`) if it imports with no LLM or env side effects; the `DEMO_INVOICES` seed constant only if its module opens no DB connection. Never `@dues-banshee/voice`, `apps/web`, a DB client or the network. If any of these needs a dependency change, ask Rohit first.
+
+- **Tools (read-only, deterministic, no LLM, no DB, no network):**
+
+  - `invoice_facts {buyer_name, today_iso}`: demo seed invoice → principal, legal due date, days overdue, s.16 interest to today, tax bomb {status, days left, deduction at risk}; every amount as paise + `formatINR` text; every legal value with its rule ID. Unknown buyer → error listing valid names.
+
+  - `list_rules {}`: rule IDs + one-line summaries from `legal-rules.md`.
+
+  - `check_draft {text, step?}`: runs `validateCitations` → cited IDs, invalid IDs, missing required IDs; also lists every ₹ amount found in the text (as written) so the reviewer can compare them with `invoice_facts`. No rewriting.
+
+- **Rules:** values are copied from engine output, never recomputed in the server. Logs go to stderr only (stdout is the MCP channel). Zod-validate every input; bad input → MCP error result, never a crash. Buyer names and draft text are untrusted data.
+
+- **Kiro config:** workspace `.kiro/settings/mcp.json` with server `dues-legal` (local command, no secrets, no env). Custom agent `.kiro/agents/legal-reviewer.md` (Markdown + YAML frontmatter): tools `read` + `@dues-legal`, no write/shell, no `hooks` field; body = review against `legal-rules.md` + engine output, flag any amount or rule ID that doesn't match, never invent rule IDs, end with "Reminders a supplier sends to its own buyers. Not legal advice." where it writes copy.
+
+- **Tests:** Vitest through an in-memory MCP client: tool list is exactly the 3 tools; `invoice_facts` Sharma Traders at 2026-11-12 → 26 days overdue, interest 512794 paise "₹5,127.94", tax bomb 139 days, deduction ₹4,12,000; unknown buyer → error; `check_draft` flags a made-up `MSMED-99` and reports a wrong "₹5,200" amount; source-lint: no imports of voice/web/db client. Existing tests unchanged.
+
+- **Non-goals:** remote/HTTP transport, write tools, use by the web app or Crew app, publishing to npm.
+
+- **Branch:** all work on `feat/legal-mcp`; merge to main only after the full test suite, typecheck and `next build` pass and Rohit approves.
