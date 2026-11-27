@@ -217,7 +217,7 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 - **If late, shrink in this order:** landing Full → Lite, then guardrails down to the citation check only, then debtor-ui actions to the demo path only.
 - **Never cut:** dashboard-ui, escalation-ladder, one voice call (on one laptop if the phone link is flaky), crew-app (thin)
 
-### 9. legal-mcp — risky-lite tier, Supervised, 1 review (post-submission, before 4 Dec)
+### 9. legal-mcp — risky-lite tier, Supervised, 1 review (DONE 27 Nov, ~105 credits)
 
 - **Why:** expose the legal engine to Kiro itself through MCP, so a `legal-reviewer` custom agent checks drafts and copy against engine output and `legal-rules.md` instead of guessing.
 
@@ -242,3 +242,5 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 - **Non-goals:** remote/HTTP transport, write tools, use by the web app or Crew app, publishing to npm.
 
 - **Branch:** all work on `feat/legal-mcp`; merge to main only after the full test suite, typecheck and `next build` pass and I approve.
+
+- **Built:** stdio MCP server `dues-legal` (`packages/legal-mcp`) with 3 read-only tools: `invoice_facts` (engine facts for the demo seed, same values as the dashboard), `list_rules`, `check_draft` (rule IDs split valid/invalid, ₹ amounts incl. plural units and "₹ "); `.kiro/settings/mcp.json` (I created it, because Kiro can't write under `.kiro/settings/`); custom agent `.kiro/agents/legal-reviewer.md` (read + `@dues-legal` only); 54 tests incl. a stdio smoke test that starts the exact mcp.json command; manual check passed in Kiro (MSMED-99 and ₹5,200 vs ₹5,127.94 flagged). 2 Claude Code reviews → 7 fix commits.

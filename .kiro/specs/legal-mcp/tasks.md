@@ -63,7 +63,7 @@ Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --
     - _Requirements: 5.6, 6.8_
   - Notes: must not edit any file outside `packages/legal-mcp`; in particular no `apps/web/**` (code, tests, `package.json`, `next.config`), `packages/agent/**`, `packages/voice/**`, `packages/db/**` or `packages/engine/**`. Commit: `feat(legal-mcp): add stdio entry and isolation tests`.
 
-- [~] 4. Kiro config, legal-reviewer and checks
+- [x] 4. Kiro config, legal-reviewer and checks
   - [x] 4.1 Add `.kiro/settings/mcp.json`
     - Exactly the `dues-legal` entry from design.md: `command` `packages/legal-mcp/node_modules/.bin/tsx`, `args` `["packages/legal-mcp/src/server.ts"]`, `disabled: false`. No `env`, no `autoApprove`, no absolute path.
     - Notes: I created this file myself because Kiro can't write under `.kiro/settings/`. Check it matches the design exactly; don't rewrite it. Stage and commit it with the rest of task 4. If writing `.kiro/agents/legal-reviewer.md` is also blocked, stop and show me the full file content so I create it myself.
@@ -73,12 +73,12 @@ Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --
     - _Requirements: 4.2, 4.3_
   - [x] 4.3 Write `test/kiro-config.test.ts` and `test/stdio-smoke.test.ts`
     - Config: `dues-legal` has `command` and `args` and no `env`; agent frontmatter `tools` is exactly `["read", "@dues-legal"]`, `includeMcpJson` is `true`, no `hooks` or `mcpServers` key (small line reader, no YAML dependency).
-    - Smoke: read `command` and `args` from `.kiro/settings/mcp.json`; `StdioClientTransport` with `cwd` = repo root, `env = getDefaultEnvironment()` (asserted to have no `DATABASE_URL`), `stderr: "pipe"`; real `Client`; `listTools` is exactly the three; `invoice_facts` Sharma Traders at 2026-11-12 returns interest 512794 paise; `transport.onerror` never fired; after `close()` the child exits.
+    - Smoke: read `command` and `args` from `.kiro/settings/mcp.json`; `StdioClientTransport` with `cwd` = repo root, `env = getDefaultEnvironment()` (asserted to have no `DATABASE_URL`), `stderr: "pipe"`; real `Client`; `listTools` is exactly the three; `invoice_facts` Sharma Traders at 2026-11-12 returns interest 512794 paise; `transport.onerror` never fired; then end only the child's stdin (no `close()`) and expect exit code 0 with no signal within 1500 ms, before the SDK's SIGTERM fallback at 2 s.
     - _Requirements: 4.1, 4.2, 5.3, 5.4, 6.7_
-  - [-] 4.4 Run the package tests and typecheck, then commit
+  - [x] 4.4 Run the package tests and typecheck, then commit
     - `pnpm --filter @dues-banshee/legal-mcp test` and `typecheck` pass. Commit: `feat(legal-mcp): add Kiro MCP config and legal-reviewer agent`.
     - _Requirements: 6.1, 6.8_
-  - [ ] 4.5 Manual check in Kiro (me) — STOP and wait for me; do not mark this done
+  - [x] 4.5 Manual check in Kiro (me) — STOP and wait for me; do not mark this done
     - I open the Kiro panel → MCP servers: `dues-legal` is connected with `invoice_facts`, `list_rules`, `check_draft`; "Kiro - MCP Logs" (Output tab) shows no errors.
     - I run `legal-reviewer` on "Sharma ji, MSMED-16 ke hisaab se ₹5,200 interest hai (MSMED-99)." for Sharma Traders at 2026-11-12: it flags `MSMED-99` as invalid and "₹5,200" against the Engine's "₹5,127.94".
     - If the server does not start (e.g. `ENOENT` in the logs), propose fallback F1, then F2 from design.md, and apply one only with my OK. No absolute `/Users/...` path is committed without asking me first.

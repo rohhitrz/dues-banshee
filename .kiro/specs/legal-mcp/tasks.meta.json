@@ -1,0 +1,232 @@
+{
+  "pbtResults": {
+    "2.4 Write `test/check-draft.property.test.ts` and pin the tool list": {
+      "status": "passed",
+      "lastRunTimestamp": 1795783015827
+    }
+  },
+  "executionHistory": {
+    "1. Package, seed export and `invoice_facts`": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782310757
+      },
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782487104
+      }
+    ],
+    "1.1 Add the seed subpath export": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782499187
+      }
+    ],
+    "1.2 Scaffold `packages/legal-mcp`": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782499236
+      }
+    ],
+    "1.3 Implement `src/demo.ts` and `src/facts.ts`": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782499769
+      }
+    ],
+    "1.4 Implement `src/create-server.ts` with `invoice_facts`": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782500324
+      }
+    ],
+    "1.5 Write `test/facts.test.ts` and `test/server.test.ts`": [
+      {
+        "executionId": "f7de40d2-b5dc-4784-8e8a-87820e0d4ead",
+        "chatSessionId": "sess_14656be6-fbc1-4bb7-bcf3-b128d217ba0c",
+        "timestamp": 1795782500820
+      }
+    ],
+    "2.1 Implement `src/rules.ts` and register `list_rules`": [
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782715686
+      },
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782777379
+      }
+    ],
+    "2.2 Implement `src/check-draft.ts` and register `check_draft`": [
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782777412
+      },
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782838619
+      }
+    ],
+    "2.3 Write `test/rules.test.ts` and `test/check-draft.test.ts`": [
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782838665
+      },
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782917529
+      }
+    ],
+    "2.4 Write `test/check-draft.property.test.ts` and pin the tool list": [
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795782917936
+      },
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795783041887
+      }
+    ],
+    "2. `list_rules` and `check_draft`": [
+      {
+        "executionId": "2331821c-d94f-4aeb-8f27-a0ffbfec8c1d",
+        "chatSessionId": "sess_da21390f-3e67-4c22-97b4-3f99df0e536e",
+        "timestamp": 1795783041918
+      }
+    ],
+    "3.1 Implement `src/server.ts`": [
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783187795
+      },
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783246851
+      }
+    ],
+    "3.2 Write `test/isolation.test.ts`": [
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783250451
+      },
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783364300
+      }
+    ],
+    "3.3 Run the full workspace gate": [
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783369527
+      },
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783499341
+      }
+    ],
+    "3. stdio entry and isolation": [
+      {
+        "executionId": "758fc5a5-0781-48bb-a863-32c85587d591",
+        "chatSessionId": "sess_05b72482-b89b-4ba4-853a-1c41c8faa052",
+        "timestamp": 1795783499396
+      }
+    ],
+    "4.1 Add `.kiro/settings/mcp.json`": [
+      {
+        "executionId": "72dbbb47-9294-46af-a6e9-70b400aac5ec",
+        "chatSessionId": "sess_ccb28c92-55d4-4496-91e5-2fa0c372dd79",
+        "timestamp": 1795783849984
+      },
+      {
+        "executionId": "72dbbb47-9294-46af-a6e9-70b400aac5ec",
+        "chatSessionId": "sess_ccb28c92-55d4-4496-91e5-2fa0c372dd79",
+        "timestamp": 1795783885247
+      },
+      {
+        "executionId": "fb5fd942-e149-4ef4-a9ca-e798f0d999a4",
+        "chatSessionId": "sess_17fa7574-8628-47d2-8d6a-0b1f97eb0d37",
+        "timestamp": 1795784270286
+      },
+      {
+        "executionId": "fb5fd942-e149-4ef4-a9ca-e798f0d999a4",
+        "chatSessionId": "sess_17fa7574-8628-47d2-8d6a-0b1f97eb0d37",
+        "timestamp": 1795784300998
+      }
+    ],
+    "4.2 Add `.kiro/agents/legal-reviewer.md`": [
+      {
+        "executionId": "7aeab437-f8b2-4bc4-b169-4d9bd872544a",
+        "chatSessionId": "sess_ac86da9e-777e-4ab4-a294-87f312327ef9",
+        "timestamp": 1795784345206
+      },
+      {
+        "executionId": "7aeab437-f8b2-4bc4-b169-4d9bd872544a",
+        "chatSessionId": "sess_ac86da9e-777e-4ab4-a294-87f312327ef9",
+        "timestamp": 1795784404066
+      }
+    ],
+    "4.3 Write `test/kiro-config.test.ts` and `test/stdio-smoke.test.ts`": [
+      {
+        "executionId": "44862006-0497-4e0d-90b2-0c2753022fac",
+        "chatSessionId": "sess_1f853574-fd64-4066-b377-05e6569c77fd",
+        "timestamp": 1795784438483
+      },
+      {
+        "executionId": "c492d099-3bdf-4043-aa62-a06e12e4dc9a",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795784489183
+      },
+      {
+        "executionId": "c492d099-3bdf-4043-aa62-a06e12e4dc9a",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795784562478
+      }
+    ],
+    "4.4 Run the package tests and typecheck, then commit": [
+      {
+        "executionId": "c492d099-3bdf-4043-aa62-a06e12e4dc9a",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795784562847
+      },
+      {
+        "executionId": "c492d099-3bdf-4043-aa62-a06e12e4dc9a",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795784604282
+      }
+    ],
+    "4.5 Manual check in Kiro (me) — STOP and wait for me; do not mark this done": [
+      {
+        "executionId": "11b2e3ef-322a-4e93-b6fe-c7ece9a58159",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795785708075
+      }
+    ],
+    "4. Kiro config, legal-reviewer and checks": [
+      {
+        "executionId": "11b2e3ef-322a-4e93-b6fe-c7ece9a58159",
+        "chatSessionId": "sess_9966e5cf-fc1d-4e62-b50f-1610c80fcef4",
+        "timestamp": 1795785708112
+      }
+    ]
+  }
+}
