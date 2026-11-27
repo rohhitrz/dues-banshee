@@ -14,11 +14,11 @@ async function connect(): Promise<Client> {
 type CallResult = { isError?: boolean; content: { type: string; text: string }[] };
 
 describe("legal MCP server", () => {
-  it("lists invoice_facts (task 2.4 pins the full list to three tools)", async () => {
+  it("lists exactly invoice_facts, list_rules and check_draft", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["invoice_facts"]);
-    expect(tools[0]?.description).toBeTruthy();
+    expect(tools.map((tool) => tool.name)).toEqual(["invoice_facts", "list_rules", "check_draft"]);
+    expect(tools.every((tool) => Boolean(tool.description))).toBe(true);
   });
 
   it("returns isError for a wrong-typed argument and answers the next call", async () => {

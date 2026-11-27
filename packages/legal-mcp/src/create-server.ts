@@ -1,6 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { checkDraft } from "./check-draft";
 import { invoiceFacts } from "./facts";
+import { listRules } from "./rules";
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: true };
 
@@ -29,6 +31,42 @@ export function createLegalServer(): McpServer {
       console.error("dues-legal: invoice_facts");
       const result = invoiceFacts(args.buyer_name, args.today_iso);
       return result.ok ? ok(result.facts) : fail(result.error);
+    },
+  );
+
+  server.registerTool(
+    "list_rules",
+    {
+      description:
+        "Every valid rule ID (MSMED-15, IT-43BH, …) with a one-line summary and its legal source. " +
+        "Use it to check that a cited rule ID exists. Read-only; takes no input.",
+      inputSchema: z.object({}).strict(),
+    },
+    () => {
+      console.error("dues-legal: list_rules");
+      return ok(listRules());
+    },
+  );
+
+  server.registerTool(
+    "check_draft",
+    {
+      description:
+        "Mechanically lists every rule ID (MSMED-…, IT-…) in a draft, split into valid and invalid against " +
+        "the engine, and every ₹ amount as written with its paise when it parses. Give buyer_name and " +
+        "today_iso together to also get the invoice_facts to compare against. No verdict, no rewriting. Read-only.",
+      inputSchema: z
+        .object({
+          text: z.string().max(20_000),
+          buyer_name: z.string().optional(),
+          today_iso: z.string().optional(),
+        })
+        .strict(),
+    },
+    (args) => {
+      console.error("dues-legal: check_draft");
+      const outcome = checkDraft(args);
+      return outcome.ok ? ok(outcome.result) : fail(outcome.error);
     },
   );
 
