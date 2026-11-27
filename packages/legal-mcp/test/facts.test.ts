@@ -38,6 +38,42 @@ const SHARMA_FACTS = {
   },
 };
 
+/** Sharma Traders at 2026-10-01: before the due date, so no interest yet. */
+const SHARMA_FACTS_1_OCT = {
+  buyer_name: "Sharma Traders",
+  invoice_number: "LPC/26-27/0412",
+  today: "2026-10-01",
+  paid_on: null,
+  principal: { paise: 41_200_000, text: "₹4,12,000" },
+  due_date: { date: "2026-10-17", text: "17 Oct 2026", rule_ids: ["MSMED-15"] },
+  days_overdue: 0,
+  interest: null,
+  tax_bomb: {
+    status: "armed",
+    days_left: 181,
+    deadline: "2027-03-31",
+    deduction_at_risk: { paise: 41_200_000, text: "₹4,12,000" },
+    rule_ids: ["IT-43BH"],
+  },
+};
+/** Kumar Textiles at 2026-10-01: 46 days late, before the demo bank rate's as-of date, so interest is null. */
+const KUMAR_FACTS_1_OCT = {
+  buyer_name: "Kumar Textiles",
+  invoice_number: "LPC/26-27/0301",
+  today: "2026-10-01",
+  paid_on: null,
+  principal: { paise: 24_000_000, text: "₹2,40,000" },
+  due_date: { date: "2026-08-16", text: "16 Aug 2026", rule_ids: ["MSMED-15"] },
+  days_overdue: 46,
+  interest: null,
+  tax_bomb: {
+    status: "armed",
+    days_left: 181,
+    deadline: "2027-03-31",
+    deduction_at_risk: { paise: 24_000_000, text: "₹2,40,000" },
+    rule_ids: ["IT-43BH"],
+  },
+};
 async function connect(): Promise<Client> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await createLegalServer().connect(serverTransport);
@@ -59,21 +95,11 @@ describe("invoiceFacts", () => {
   });
 
   it("returns interest null and days_overdue 0 for Sharma Traders at 2026-10-01", () => {
-    const result = invoiceFacts("Sharma Traders", "2026-10-01");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.facts.interest).toBeNull();
-    expect(result.facts.days_overdue).toBe(0);
-    expect(result.facts.due_date?.date).toBe("2026-10-17");
+    expect(invoiceFacts("Sharma Traders", "2026-10-01")).toEqual({ ok: true, facts: SHARMA_FACTS_1_OCT });
   });
 
   it("returns interest null and days_overdue 46 for Kumar Textiles at 2026-10-01", () => {
-    const result = invoiceFacts("Kumar Textiles", "2026-10-01");
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.facts.interest).toBeNull();
-    expect(result.facts.days_overdue).toBe(46);
-    expect(result.facts.due_date?.date).toBe("2026-08-16");
+    expect(invoiceFacts("Kumar Textiles", "2026-10-01")).toEqual({ ok: true, facts: KUMAR_FACTS_1_OCT });
   });
 
   it("lists the six valid buyers for an unknown buyer and does not echo the input", () => {
@@ -105,10 +131,8 @@ describe("invoice_facts through an MCP client", () => {
     const client = await connect();
     const sharma = JSON.parse((await call(client, { buyer_name: "Sharma Traders", today_iso: "2026-10-01" })).content[0]?.text ?? "");
     const kumar = JSON.parse((await call(client, { buyer_name: "Kumar Textiles", today_iso: "2026-10-01" })).content[0]?.text ?? "");
-    expect(sharma.interest).toBeNull();
-    expect(sharma.days_overdue).toBe(0);
-    expect(kumar.interest).toBeNull();
-    expect(kumar.days_overdue).toBe(46);
+    expect(sharma).toEqual(SHARMA_FACTS_1_OCT);
+    expect(kumar).toEqual(KUMAR_FACTS_1_OCT);
   });
 
   it("gives an error for an unknown buyer, lists the six names, and answers the next call", async () => {

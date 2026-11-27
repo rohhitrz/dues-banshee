@@ -42,11 +42,14 @@ describe(".kiro/settings/mcp.json", () => {
     mcpServers?: Record<string, Record<string, unknown>>;
   };
 
-  it("defines dues-legal with a command and args", () => {
+  it("defines only dues-legal", () => {
+    expect(Object.keys(config.mcpServers ?? {})).toEqual(["dues-legal"]);
+  });
+  it("runs the design's repo-relative command and args", () => {
     const server = config.mcpServers?.["dues-legal"];
-    expect(server).toBeDefined();
-    expect(typeof server?.command).toBe("string");
-    expect(Array.isArray(server?.args)).toBe(true);
+    expect(server?.command).toBe("packages/legal-mcp/node_modules/.bin/tsx");
+    expect(server?.args).toEqual(["packages/legal-mcp/src/server.ts"]);
+    expect(String(server?.command).startsWith("/")).toBe(false);
   });
 
   it("has no env key and no url", () => {
