@@ -47,7 +47,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
    - `principal`: a Money_Value of `amountPaise`
    - `due_date`: `{ date, text, rule_ids }` from `dueDate`, with `text = formatDisplayDate(date)`
    - `days_overdue`: the `accrualDays` of `statutoryInterest` (0 when not applicable), as the dashboard does
-   - `interest`: `{ paise, text, statutory_rate_bps, rate_as_of, rule_ids }` from `statutoryInterest(engineInvoice, today, demoBankRate)`, with `text` from `formatINR`
+   - `interest`: `{ paise, text, statutory_rate_bps, rate_as_of, rule_ids }` from `statutoryInterest(engineInvoice, today, demoBankRate)`, with `text` from `formatINR`; null when `today` is before the Demo_Bank_Rate `effectiveFrom` (2026-10-07), because no bank rate is in force yet, as on the dashboard. `days_overdue` keeps the dashboard formula in that case (the dashboard gets `accrualDays` from the Engine with a 0 bps placeholder rate).
    - `tax_bomb`: `{ status, days_left, deadline, deduction_at_risk, rule_ids }` from `taxBomb(engineInvoice, today)`, with `deduction_at_risk` a Money_Value; `days_left` and `deadline` are null when the status is `not_applicable`
 3. THE tool SHALL copy every value from Engine output or the Seed_Module, and SHALL apply no transformation other than `formatINR`, `formatDisplayDate` and key renaming.
 4. WHEN called with buyer "Sharma Traders" and today "2026-11-12", THE tool SHALL return:
@@ -57,8 +57,9 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
    - `days_overdue` 26
    - `interest` `{ paise: 512794, text: "₹5,127.94", statutory_rate_bps: 1725, rate_as_of: "2026-10-07", rule_ids: ["MSMED-16"] }`
    - `tax_bomb` `{ status: "armed", days_left: 139, deadline: "2027-03-31", deduction_at_risk: { paise: 41200000, text: "₹4,12,000" }, rule_ids: ["IT-43BH"] }`
-5. IF `buyer_name` matches no Demo_Invoice, THEN THE tool SHALL return an MCP error result whose text lists the six valid buyer names and does not echo the input.
-6. IF `today_iso` fails `isValidCalendarDate`, or an Engine call throws, THEN THE tool SHALL return an MCP error result and the server SHALL keep running.
+5. WHEN called with today "2026-10-01", THE tool SHALL return `interest` null for "Sharma Traders" (with `days_overdue` 0, as it is not yet due) and for "Kumar Textiles" (with `days_overdue` 46, due 2026-08-16), and every other key as the Engine gives it.
+6. IF `buyer_name` matches no Demo_Invoice, THEN THE tool SHALL return an MCP error result whose text lists the six valid buyer names and does not echo the input.
+7. IF `today_iso` fails `isValidCalendarDate`, or an Engine call throws, THEN THE tool SHALL return an MCP error result and the server SHALL keep running.
 
 ### Requirement 2: `list_rules` tool
 
@@ -117,7 +118,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
 
 1. THE `packages/legal-mcp` Vitest suite SHALL call the server through an in-memory MCP client and transport pair from `@modelcontextprotocol/sdk`, and SHALL run under `pnpm --filter @dues-banshee/legal-mcp test` with `DATABASE_URL` deleted from the environment.
 2. THE tests SHALL check that the tool list is exactly `invoice_facts`, `list_rules` and `check_draft`.
-3. THE tests SHALL check every Sharma_Facts value of Requirement 1 criterion 4 exactly, and that an unknown buyer and an invalid `today_iso` each give an error result that lists the valid buyer names (unknown buyer) and leaves the server answering the next call.
+3. THE tests SHALL check every Sharma_Facts value of Requirement 1 criterion 4 exactly, the 2026-10-01 case of Requirement 1 criterion 5, and that an unknown buyer and an invalid `today_iso` each give an error result that lists the valid buyer names (unknown buyer) and leaves the server answering the next call.
 4. THE tests SHALL check `list_rules` against Requirement 2 criteria 2–4, including parsing the rule table of `.kiro/steering/legal-rules.md`.
 5. THE tests SHALL check the `check_draft` example of Requirement 3 criterion 6 exactly, a `₹4.12L` Amount_Token giving `paise` null, a repeated Rule_Token listed once, and the error for `buyer_name` without `today_iso`.
 6. THE tests SHALL include a source-lint over every non-test file in `packages/legal-mcp/src`: it fails on any import of `@dues-banshee/db` other than `@dues-banshee/db/seed`, on any import of `@dues-banshee/agent`, `@dues-banshee/voice` or a path into `apps/web`, and on the tokens `createDb`, `fetch(` and `console.log`. It SHALL assert that it scanned at least one file, and SHALL come with near-miss samples (the package name inside a comment; `@dues-banshee/db/seed`) that pass.
