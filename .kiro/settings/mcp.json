@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "dues-legal": {
+      "command": "packages/legal-mcp/node_modules/.bin/tsx",
+      "args": ["packages/legal-mcp/src/server.ts"],
+      "disabled": false
+    }
+  }
+}
