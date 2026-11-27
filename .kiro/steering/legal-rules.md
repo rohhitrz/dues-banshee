@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["packages/engine/**", "packages/agent/**", "evals/**"]
+fileMatchPattern: ["packages/engine/**", "packages/agent/**", "evals/**", "packages/legal-mcp/**"]
 ---
 # Legal rules (India) — cite by ID
 
