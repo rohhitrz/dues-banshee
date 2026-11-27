@@ -220,9 +220,9 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 
 - **Why:** expose the legal engine to Kiro itself through MCP, so a `legal-reviewer` custom agent checks drafts and copy against engine output and `legal-rules.md` instead of guessing.
 
-- **Package:** `packages/legal-mcp` `@dues-banshee/legal-mcp`), a stdio MCP server using `@modelcontextprotocol/sdk` + zod. Runs locally inside Kiro only. Not deployed and not imported by `apps/web` (the live site and its build must be unaffected).
+- **Package:** `packages/legal-mcp` (`@dues-banshee/legal-mcp`), a stdio MCP server using `@modelcontextprotocol/sdk` + zod. Runs locally inside Kiro only. Not deployed and not imported by `apps/web` (the live site and its build must be unaffected).
 
-- **Imports allowed:** `@dues-banshee/engine`; from `@dues-banshee/agent` only the citations module `validateCitations`, `allowedRuleIds`) if it imports with no LLM or env side effects; the `DEMO_INVOICES` seed constant only if its module opens no DB connection. Never `@dues-banshee/voice`, `apps/web`, a DB client or the network. If any of these needs a dependency change, ask Rohit first.
+- **Imports allowed:** `@dues-banshee/engine` (calculations, `RULE_IDS`, `RULE_SOURCES`, `formatINR`, `parseINR`), and `@dues-banshee/db/seed` only, for `DEMO_SUPPLIER`, `DEMO_INVOICES` and `DEMO_BANK_RATE`. Add a `"./seed": "./src/seed.ts"` subpath export to `packages/db/package.json` and export the existing `DEMO_BANK_RATE` from `seed.ts`; no other db change. Never import the db index, call `createDb` or run a query; the server starts and its tests pass with `DATABASE_URL` unset. Never `@dues-banshee/agent`, `@dues-banshee/voice`, `apps/web` or the network.
 
 - **Tools (read-only, deterministic, no LLM, no DB, no network):**
 
@@ -230,13 +230,13 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 
   - `list_rules {}`: rule IDs + one-line summaries from `legal-rules.md`.
 
-  - `check_draft {text, step?}`: runs `validateCitations` → cited IDs, invalid IDs, missing required IDs; also lists every ₹ amount found in the text (as written) so the reviewer can compare them with `invoice_facts`. No rewriting.
+  - `check_draft {text, buyer_name?, today_iso?}`: lists every token starting `MSMED-` or `IT-`, split into valid (in engine `RULE_IDS`) and invalid; lists every ₹ amount as written, plus paise via `parseINR` when it parses. With `buyer_name` and `today_iso`, also returns that invoice's `invoice_facts` so the reviewer can compare. Deterministic; no rewriting, no verdict text.
 
 - **Rules:** values are copied from engine output, never recomputed in the server. Logs go to stderr only (stdout is the MCP channel). Zod-validate every input; bad input → MCP error result, never a crash. Buyer names and draft text are untrusted data.
 
 - **Kiro config:** workspace `.kiro/settings/mcp.json` with server `dues-legal` (local command, no secrets, no env). Custom agent `.kiro/agents/legal-reviewer.md` (Markdown + YAML frontmatter): tools `read` + `@dues-legal`, no write/shell, no `hooks` field; body = review against `legal-rules.md` + engine output, flag any amount or rule ID that doesn't match, never invent rule IDs, end with "Reminders a supplier sends to its own buyers. Not legal advice." where it writes copy.
 
-- **Tests:** Vitest through an in-memory MCP client: tool list is exactly the 3 tools; `invoice_facts` Sharma Traders at 2026-11-12 → 26 days overdue, interest 512794 paise "₹5,127.94", tax bomb 139 days, deduction ₹4,12,000; unknown buyer → error; `check_draft` flags a made-up `MSMED-99` and reports a wrong "₹5,200" amount; source-lint: no imports of voice/web/db client. Existing tests unchanged.
+- **Tests:** Vitest through an in-memory MCP client: tool list is exactly the 3 tools; `invoice_facts` Sharma Traders at 2026-11-12 → 26 days overdue, interest 512794 paise "₹5,127.94", tax bomb 139 days, deduction ₹4,12,000; unknown buyer → error; `check_draft` flags a made-up `MSMED-99` and reports a wrong "₹5,200" amount; source-lint: the only db import is `@dues-banshee/db/seed`; no agent/voice/web imports, no `createDb`; tests run with `DATABASE_URL` unset. Existing tests unchanged.
 
 - **Non-goals:** remote/HTTP transport, write tools, use by the web app or Crew app, publishing to npm.
 
