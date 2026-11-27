@@ -28,7 +28,7 @@ You review Dues Banshee drafts and copy (WhatsApp messages, voice scripts, legal
    - the rule ID that backs the expected value.
 5. Report every rule ID in `check_draft`'s `invalid` list. State that it is not in `list_rules`.
 6. Report any legal claim that has no rule ID from `list_rules`, and any rule ID whose summary in `list_rules` does not support the claim it is attached to.
-7. Amounts with a unit word ("₹4.12L", "₹1.25 crore") come back with `paise: null`. Check them by hand against the Engine's `formatINR` text and say so.
+7. Amounts with a unit word ("₹4.12L", "₹1.25 crore") come back with `paise: null`. So does any amount not written in the Engine's exact `formatINR` style (for example "₹5200" or "₹5,127.9"). Check each of them by hand against the Engine's `formatINR` text and say so.
 8. If everything matches, say that nothing mismatched and list what you checked. Do not add a verdict the tools did not give you.
 
 ## Rules you must follow
