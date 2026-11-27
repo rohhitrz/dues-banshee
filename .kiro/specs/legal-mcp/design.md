@@ -8,7 +8,7 @@ Design decisions:
 - **Pure core, thin server.** Each tool's logic is a pure function in its own file (`facts.ts`, `rules.ts`, `check-draft.ts`). `create-server.ts` registers them on an `McpServer` and maps results to MCP content. `server.ts` is the only file that touches stdio. Tests call the pure functions directly and the server through an in-memory client.
 - **tsx at runtime, no build step.** Workspace packages export `./src/*.ts` with extensionless imports, so Node's own type stripping cannot load them. The server runs under `tsx`, pinned to the workspace's existing 4.23.15.
 - **Dashboard parity.** The Engine_Invoice and the bank rate are built exactly as the dashboard builds them (see "Engine_Invoice"), so Sharma Traders shows the same figures in Kiro and on `/`.
-- **Seed import accepted as is.** `seed.ts` loads `drizzle-orm`, `./schema` and `@dues-banshee/ledger` at runtime. `./client` (the `@neondatabase/serverless` Pool) is a type-only import and is erased, so no connection code runs.
+- **Seed import accepted as is.** `seed.ts` loads `drizzle-orm`, `./schema`, `./invoices`, `./bank-rate` and `@dues-banshee/ledger` at runtime, and `./bank-rate` loads `./errors`. `./client` (the `@neondatabase/serverless` Pool) is a type-only import in `seed.ts`, `./invoices` and `./bank-rate` and is erased; `./errors` imports nothing. So no connection code runs.
 
 ## Architecture
 
@@ -147,7 +147,10 @@ export const AMOUNT_TOKEN = /₹ ?\d+(?:,\d+)*(?:\.\d+)?(?:\s?(?:lakhs?|lacs?|cr
 - `facts`: present only when both `buyer_name` and `today_iso` are given. It calls `invoiceFacts`; a failure becomes the whole tool's error. Exactly one of the two given → error "buyer_name and today_iso must be given together".
 - `text` is at most 20,000 characters (zod `.max(20_000)`). Both regexes are linear: no nested quantifiers over overlapping classes.
 
-Known gap (accepted, out of scope): amounts written as "Rs." or "INR" are not Amount_Tokens.
+Known gaps (accepted, out of scope):
+- Amounts written as "Rs." or "INR" (for example "Rs. 5,200", "INR 5200") are not Amount_Tokens, so I check them by hand.
+- A rule ID written with an en dash or a non-breaking hyphen ("MSMED–16", "MSMED‑16") is not a Rule_Token, so it is neither valid nor invalid. The reviewer has to spot it by reading.
+- Any word that starts with `IT-` is a Rule_Token, so "IT-return" is reported as an invalid rule ID. I treat that as a false positive when I read the result.
 
 ### `create-server.ts` and `server.ts`
 
