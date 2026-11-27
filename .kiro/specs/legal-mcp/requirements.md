@@ -10,7 +10,7 @@ The server reuses what exists and computes nothing itself:
 
 Global rules apply: Engine output is the single source of truth for money, dates and legal values; every amount text comes from `formatINR(…, "full")`; every legal claim carries a rule ID from `legal-rules.md`; the disclaimer is "Reminders a supplier sends to its own buyers. Not legal advice."; tests are mandatory and no test task may be marked optional.
 
-Branch: all work happens on `feat/legal-mcp`. It merges to `main` only after the full test suite, typecheck and `next build` pass and Rohit approves.
+Branch: all work happens on `feat/legal-mcp`. It merges to `main` only after the full test suite, typecheck and `next build` pass and I approve.
 
 Size constraint: design.md stays lean and tasks.md plans about 4 parent tasks.
 
@@ -87,7 +87,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
 
 ### Requirement 4: Kiro config and the Legal_Reviewer agent
 
-**User Story:** As Rohit, I want Kiro wired to the server and a reviewer agent that can only read, so that legal review runs inside Kiro without write or shell access.
+**User Story:** I want Kiro wired to the server and a reviewer agent that can only read, so that legal review runs inside Kiro without write or shell access.
 
 #### Acceptance Criteria
 
@@ -98,7 +98,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
 
 ### Requirement 5: Isolation
 
-**User Story:** As Rohit, I want the server fenced off from the database, the network and the web app, so that the live site and its build cannot be affected.
+**User Story:** I want the server fenced off from the database, the network and the web app, so that the live site and its build cannot be affected.
 
 #### Acceptance Criteria
 
@@ -112,7 +112,7 @@ Non-goals: remote or HTTP transport; write tools; use by the web app or the Crew
 
 ### Requirement 6: Tests
 
-**User Story:** As the builder, I want the tools pinned by tests through a real MCP client, so that the reviewer's facts cannot drift from the Engine.
+**User Story:** I want the tools pinned by tests through a real MCP client, so that the reviewer's facts cannot drift from the Engine.
 
 #### Acceptance Criteria
 

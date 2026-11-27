@@ -11,6 +11,7 @@
 - Every legal claim cites a rule ID from `legal-rules.md`.
 - Copy everywhere: "Reminders a supplier sends to its own buyers. Not legal advice."
 - Lean specs. Tests are never optional.
+- Every .md I ask you to write is in my voice, first person (I, me, my), never "Rohit" in the third person.
 
 ## Demo spine (build this path first, then widen it)
 Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp nudge with a Razorpay test link, sent by the owner with one tap (wa.me) → buyer voice call in Hinglish → `promise_to_pay` appears on the timeline → test payment → the tombstone resurrects.
@@ -240,4 +241,4 @@ Sharma Traders tombstone → escalation draft approved by the owner → WhatsApp
 
 - **Non-goals:** remote/HTTP transport, write tools, use by the web app or Crew app, publishing to npm.
 
-- **Branch:** all work on `feat/legal-mcp`; merge to main only after the full test suite, typecheck and `next build` pass and Rohit approves.
+- **Branch:** all work on `feat/legal-mcp`; merge to main only after the full test suite, typecheck and `next build` pass and I approve.

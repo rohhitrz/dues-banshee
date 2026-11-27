@@ -2,7 +2,7 @@
 
 ## Overview
 
-Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --filter @dues-banshee/legal-mcp test` and typecheck before it is committed: (1) package, seed export and `invoice_facts`; (2) `list_rules` and `check_draft`; (3) stdio entry and isolation, plus the full workspace gate; (4) Kiro config, the legal-reviewer agent, the stdio smoke test and a manual check in Kiro that Rohit runs. All test sub-tasks are required. Merge to `main` only after task 4 and Rohit's approval.
+Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --filter @dues-banshee/legal-mcp test` and typecheck before it is committed: (1) package, seed export and `invoice_facts`; (2) `list_rules` and `check_draft`; (3) stdio entry and isolation, plus the full workspace gate; (4) Kiro config, the legal-reviewer agent, the stdio smoke test and a manual check in Kiro that I run. All test sub-tasks are required. Merge to `main` only after task 4 and my approval.
 
 ## Tasks
 
@@ -13,7 +13,7 @@ Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --
     - _Requirements: 5.2_
   - [ ] 1.2 Scaffold `packages/legal-mcp`
     - `package.json`: `@dues-banshee/legal-mcp`, `private`, `type: module`, no `exports`; scripts `test` (`vitest --run`), `typecheck` (`tsc --noEmit`), `lint` (`eslint src test`), `start` (`tsx src/server.ts`).
-    - Dependencies, exact: `@modelcontextprotocol/sdk@1.32.2`, `zod@4.6.7`, `tsx@4.23.15`, `@dues-banshee/engine` and `@dues-banshee/db` as `workspace:*`. Install with `pnpm --filter @dues-banshee/legal-mcp add -E --ignore-scripts …`. Leave `minimumReleaseAgeExclude` unchanged; if pnpm refuses a transitive dependency as too new, use 1.32.1, then 1.32.0, and tell Rohit.
+    - Dependencies, exact: `@modelcontextprotocol/sdk@1.32.2`, `zod@4.6.7`, `tsx@4.23.15`, `@dues-banshee/engine` and `@dues-banshee/db` as `workspace:*`. Install with `pnpm --filter @dues-banshee/legal-mcp add -E --ignore-scripts …`. Leave `minimumReleaseAgeExclude` unchanged; if pnpm refuses a transitive dependency as too new, use 1.32.1, then 1.32.0, and tell me.
     - `tsconfig.json` and `vitest.config.ts` in the shape of `packages/voice` (`include: ["test/**/*.test.ts"]`, `setupFiles: ["test/setup.ts"]`, `testTimeout: 30_000`).
     - `test/setup.ts`: delete `process.env.DATABASE_URL`; replace `globalThis.fetch` with a function that throws (local copy, no agent import).
     - `pnpm-lock.yaml` goes in the same commit as both `package.json` changes.
@@ -59,7 +59,7 @@ Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --
     - Scan `apps/web` sources and `apps/web/package.json` for `@dues-banshee/legal-mcp`: none.
     - _Requirements: 5.1, 5.6, 6.6_
   - [ ] 3.3 Run the full workspace gate
-    - `pnpm test`, `pnpm typecheck`, `pnpm lint` from the root and `pnpm --filter web build` (`next build`) all pass with no edits to existing tests. Report any failure to Rohit instead of editing files outside `packages/legal-mcp`.
+    - `pnpm test`, `pnpm typecheck`, `pnpm lint` from the root and `pnpm --filter web build` (`next build`) all pass with no edits to existing tests. Report any failure to me instead of editing files outside `packages/legal-mcp`.
     - _Requirements: 5.6, 6.8_
   - Notes: must not edit any file outside `packages/legal-mcp`; in particular no `apps/web/**` (code, tests, `package.json`, `next.config`), `packages/agent/**`, `packages/voice/**`, `packages/db/**` or `packages/engine/**`. Commit: `feat(legal-mcp): add stdio entry and isolation tests`.
 
@@ -77,9 +77,9 @@ Four commits on `feat/legal-mcp`, one per parent task. Each is green on `pnpm --
   - [ ] 4.4 Run the package tests and typecheck, then commit
     - `pnpm --filter @dues-banshee/legal-mcp test` and `typecheck` pass. Commit: `feat(legal-mcp): add Kiro MCP config and legal-reviewer agent`.
     - _Requirements: 6.1, 6.8_
-  - [ ] 4.5 Manual check in Kiro (Rohit) — STOP and wait for Rohit; do not mark this done
-    - Rohit opens the Kiro panel → MCP servers: `dues-legal` is connected with `invoice_facts`, `list_rules`, `check_draft`; "Kiro - MCP Logs" (Output tab) shows no errors.
-    - Rohit runs `legal-reviewer` on "Sharma ji, MSMED-16 ke hisaab se ₹5,200 interest hai (MSMED-99)." for Sharma Traders at 2026-11-12: it flags `MSMED-99` as invalid and "₹5,200" against the Engine's "₹5,127.94".
-    - If the server does not start (e.g. `ENOENT` in the logs), propose fallback F1, then F2 from design.md, and apply one only with Rohit's OK. No absolute `/Users/...` path is committed without asking.
+  - [ ] 4.5 Manual check in Kiro (me) — STOP and wait for me; do not mark this done
+    - I open the Kiro panel → MCP servers: `dues-legal` is connected with `invoice_facts`, `list_rules`, `check_draft`; "Kiro - MCP Logs" (Output tab) shows no errors.
+    - I run `legal-reviewer` on "Sharma ji, MSMED-16 ke hisaab se ₹5,200 interest hai (MSMED-99)." for Sharma Traders at 2026-11-12: it flags `MSMED-99` as invalid and "₹5,200" against the Engine's "₹5,127.94".
+    - If the server does not start (e.g. `ENOENT` in the logs), propose fallback F1, then F2 from design.md, and apply one only with my OK. No absolute `/Users/...` path is committed without asking me first.
     - _Requirements: 4.1, 4.2, 4.3_
   - Notes: must not edit any existing `.kiro/steering/**`, `.kiro/hooks/**` or other spec files, `.gitignore`, or any file in `packages/db`, `packages/engine`, `packages/agent`, `packages/voice` or `apps/web`.

@@ -170,14 +170,14 @@ Known gap (accepted, out of scope): amounts written as "Rs." or "INR" are not Am
 ```
 
 - No `pnpm` or `npm` wrapper: `pnpm start` prints a `> @dues-banshee/legal-mcp start` banner to stdout, which breaks the JSON-RPC stream. The pnpm `.bin/tsx` shim is a shell script that `exec`s node and prints nothing. `tsx` does not write to stdout.
-- No `env` (Requirement 4.1), no `autoApprove`. Kiro asks before each call until Rohit decides otherwise; the tools are read-only, so adding `autoApprove` later is a low-risk choice.
+- No `env` (Requirement 4.1), no `autoApprove`. Kiro asks before each call until I decide otherwise; the tools are read-only, so adding `autoApprove` later is a low-risk choice.
 - Assumption: Kiro spawns the server with the workspace root as cwd. Kiro's docs (kiro.dev/docs/mcp/configuration) do not say which cwd it uses and document no `cwd` field. A command path that contains a slash resolves against the child's cwd, so this works only if that cwd is the repo root. The stdio smoke test runs this exact command from the repo root, and task 4's manual check confirms that Kiro does the same.
 - The path exists only after `pnpm install`. It is the package's own `.bin`, not the root's hoisted one.
 
-**Fallback (used only if the manual check fails, and only with Rohit's OK):**
+**Fallback (used only if the manual check fails, and only with my OK):**
 1. Look in "Kiro - MCP Logs" (Output tab) for an `ENOENT` / "command not found" on spawn. That confirms a cwd problem rather than a server bug.
-2. **F1, no personal path committed:** use `${DUES_BANSHEE_ROOT}/packages/legal-mcp/node_modules/.bin/tsx` in `command` and `args`. Rohit sets `DUES_BANSHEE_ROOT` and approves it in the IDE's "Mcp Approved Env Vars" setting. Kiro documents `${VAR}` expansion for `env` and `headers` only, so this needs one try. The smoke test would then set the variable to the repo root before spawning.
-3. **F2:** absolute `/Users/rohit/Desktop/Dues-banshee/...` paths in the committed `mcp.json`. This puts a personal path in a public repo, so Rohit has to approve it before it is committed.
+2. **F1, no personal path committed:** use `${DUES_BANSHEE_ROOT}/packages/legal-mcp/node_modules/.bin/tsx` in `command` and `args`. I set `DUES_BANSHEE_ROOT` and approve it in the IDE's "Mcp Approved Env Vars" setting. Kiro documents `${VAR}` expansion for `env` and `headers` only, so this needs one try. The smoke test would then set the variable to the repo root before spawning.
+3. **F2:** absolute `/Users/rohit/Desktop/Dues-banshee/...` paths in the committed `mcp.json`. This puts a personal path in a public repo, so I have to approve it before it is committed.
 
 Both fallbacks keep the server name `dues-legal`, so the agent file does not change.
 
@@ -251,4 +251,4 @@ Existing suites (`engine`, `db`, `agent`, `voice`, `apps/web`), the workspace ty
 1. **Package, seed export and `invoice_facts`.** Seed `./seed` export and `DEMO_BANK_RATE` export; package scaffold with exact deps and lockfile in one commit; `demo.ts`, `facts.ts`, `create-server.ts` with `invoice_facts`; `test/setup.ts`, `facts.test.ts`, `server.test.ts` (tool list grows in task 2).
 2. **`list_rules` and `check_draft`.** `rules.ts`, `check-draft.ts`, both tools registered; `rules.test.ts`, `check-draft.test.ts`, the property tests; the tool-list test pinned to exactly three.
 3. **stdio entry and isolation.** `server.ts` with stdin-close shutdown; `isolation.test.ts`; full workspace test, typecheck and `next build`.
-4. **Kiro config, legal-reviewer and checks.** `.kiro/settings/mcp.json`, `.kiro/agents/legal-reviewer.md`, `kiro-config.test.ts`, `stdio-smoke.test.ts`. Manual check in Kiro's MCP servers tab: `dues-legal` connected with three tools, no errors in "Kiro - MCP Logs", and a `legal-reviewer` run on the Req 3.6 sample flags `MSMED-99` and "₹5,200" against "₹5,127.94". If the server fails to start, apply the fallback above only with Rohit's OK.
+4. **Kiro config, legal-reviewer and checks.** `.kiro/settings/mcp.json`, `.kiro/agents/legal-reviewer.md`, `kiro-config.test.ts`, `stdio-smoke.test.ts`. Manual check in Kiro's MCP servers tab: `dues-legal` connected with three tools, no errors in "Kiro - MCP Logs", and a `legal-reviewer` run on the Req 3.6 sample flags `MSMED-99` and "₹5,200" against "₹5,127.94". If the server fails to start, apply the fallback above only with my OK.
