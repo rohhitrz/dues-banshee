@@ -4,7 +4,7 @@ They forgot your invoice. The taxman won't.
 
 Dues Banshee is an AI collections agent for Indian micro and small suppliers. It chases unpaid invoices over WhatsApp and a Hinglish voice call, and it uses Indian payment law as leverage instead of just sending reminders. I built it with Kiro for Kiroween 2026 (Frankenstein category).
 
-Live: https://duesbanshee.in · Kiro Crew app: https://github.com/rohhitrz/dues-banshee-crew
+Live: https://duesbanshee.in · Case study: https://rohitraaj.me/dues-banshee · Kiro Crew app: https://github.com/rohhitrz/dues-banshee-crew
 
 ![The landing hero: a banshee in a graveyard at night](docs/screenshots/landing.png)
 
@@ -73,14 +73,17 @@ I used Kiro's spec workflow for every feature: requirements, then design, then a
 | crew-api | read-only summary feed for the Crew app | 4 | 10 |
 | landing-3d | public landing page | 4 | 9 |
 | landing-hero-3d | three.js banshee hero | 3 | 19 |
-| **11 specs** | | **114** | **373** |
+| legal-mcp | MCP server and reviewer agent that check drafts against the engine | 4 | 17 |
+| **12 specs** | | **118** | **390** |
 | crew-app ([other repo](https://github.com/rohhitrz/dues-banshee-crew)) | Kiro Crew app, daily 9 AM run | 8 | 22 |
 
 Every task in every list is ticked.
 
 - **Steering** (8 files in `.kiro/steering/`): `product`, `tech`, `structure`, `legal-rules`, `ui-theme`, `voice-persona`, `git-workflow` and `roadmap`. `roadmap.md` holds the scope of every spec, so each spec prompt to Kiro was two lines. `legal-rules.md` is the rule-ID list every draft has to cite from.
 - **Hooks** (3 in `.kiro/hooks/`): engine tests on save, ledger tests on save, and the guardrail evals plus voice persona tests whenever a prompt file changes.
-- **Tests:** 175 test files (172 Vitest, 3 Playwright), with 164 fast-check property tests across 54 of them.
+- **MCP server** (`packages/legal-mcp`): a stdio server named `dues-legal`, registered in `.kiro/settings/mcp.json`. It has three read-only tools, `invoice_facts`, `list_rules` and `check_draft`, and no DB, network or LLM.
+- **Custom agent** (`.kiro/agents/legal-reviewer.md`): read-only, with tools `read` and `@dues-legal` only. It checks a reminder draft's rule IDs and ₹ amounts against the engine.
+- **Tests:** 183 test files (180 Vitest, 3 Playwright), with 166 fast-check property tests across 55 of them.
 - **Evals:** 19 recorded model outputs in `evals/draft-step/`, each labelled accept or block, run offline with `pnpm --filter @dues-banshee/agent eval`. No live LLM calls in tests or hooks.
 - **Log:** what each spec built, what the reviews found and what it cost in credits is in [`docs/kiro-log.md`](docs/kiro-log.md).
 
